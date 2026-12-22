@@ -17,6 +17,12 @@ import (
 // (CLAUDE.md, D1). Older history rows are skipped and paging stops at them.
 var BackfillHistorySince = time.Date(2022, time.May, 24, 17, 0, 0, 0, time.UTC)
 
+// PriorityHistoryRuns caps how many runs a profile visit queues on pgcr_crawl_priority. History pages arrive
+// newest first, so these are about the player's most recent runs; the rest of the history goes to the bulk
+// pgcr_crawl queue, so a visit to a player with tens of thousands of runs cannot flood the realtime lane (which
+// Atlas shares).
+const PriorityHistoryRuns = 500
+
 type historyPass struct {
 	mode int
 	keep bungie.HistoryFilter
@@ -45,7 +51,7 @@ func legacyHistoryFilter(rule dungeon_catalog.LegacyRule) bungie.HistoryFilter {
 // UpdateActivityHistory crawls a player's activity history for the background backfill and queues the runs it
 // finds on pgcr_crawl.
 func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
-	return updateActivityHistory(ctx, membershipId, routing.PGCRCrawl)
+	return updateActivityHistory(ctx, membershipId, routing.PGCRCrawl, 0)
 }
 
 // UpdateActivityHistoryPriority crawls the history of a player whose profile was just opened and queues the runs
@@ -61,10 +67,19 @@ func UpdateActivityHistoryPriority(ctx context.Context, membershipId int64) erro
 			return err
 		}
 	}
-	return updateActivityHistory(ctx, membershipId, routing.PGCRCrawlPriority)
+	return updateActivityHistory(ctx, membershipId, routing.PGCRCrawlPriority, PriorityHistoryRuns)
 }
 
-func updateActivityHistory(ctx context.Context, membershipId int64, pgcrQueue string) error {
+// pgcrQueueFor returns the queue for the n-th (0-based) unique run of a history crawl: pgcrQueue for the first
+// limit runs (every run when limit is 0), pgcr_crawl after that.
+func pgcrQueueFor(n int, pgcrQueue string, limit int) string {
+	if limit > 0 && n >= limit {
+		return routing.PGCRCrawl
+	}
+	return pgcrQueue
+}
+
+func updateActivityHistory(ctx context.Context, membershipId int64, pgcrQueue string, priorityLimit int) error {
 	// Parse membership ID
 	logger.Debug("ACTIVITY_HISTORY_UPDATE_STARTED", map[string]any{
 		logging.MEMBERSHIP_ID: membershipId,
@@ -152,8 +167,11 @@ func updateActivityHistory(ctx context.Context, membershipId int64, pgcrQueue st
 
 	// Queue every run for the PGCR crawl, which skips runs already stored and fetches and stores the rest, so a
 	// player's whole dungeon history (and every fireteam member's clear in it) reaches the database.
+	published := 0
 	activityCount, failed := queueHistoryInstances(instanceIds, func(id int64) error {
-		return publishing.PublishInt64Message(ctx, pgcrQueue, id)
+		queue := pgcrQueueFor(published, pgcrQueue, priorityLimit)
+		published++
+		return publishing.PublishInt64Message(ctx, queue, id)
 	})
 	if failed > 0 {
 		logger.Warn("HISTORY_INSTANCES_PUBLISH_FAILED", nil, map[string]any{

@@ -3,6 +3,8 @@ package player
 import (
 	"errors"
 	"testing"
+
+	"raidhub/lib/messaging/routing"
 )
 
 func TestQueueHistoryInstancesPublishesEachDistinctId(t *testing.T) {
@@ -44,5 +46,20 @@ func TestQueueHistoryInstancesCountsFailuresAndKeepsDraining(t *testing.T) {
 
 	if count != 3 || failed != 1 || calls != 3 {
 		t.Fatalf("count=%d failed=%d calls=%d, want 3, 1 and 3", count, failed, calls)
+	}
+}
+
+func TestPgcrQueueForCapsPriorityRuns(t *testing.T) {
+	if q := pgcrQueueFor(0, routing.PGCRCrawlPriority, 500); q != routing.PGCRCrawlPriority {
+		t.Fatalf("first run went to %s", q)
+	}
+	if q := pgcrQueueFor(499, routing.PGCRCrawlPriority, 500); q != routing.PGCRCrawlPriority {
+		t.Fatalf("500th run went to %s", q)
+	}
+	if q := pgcrQueueFor(500, routing.PGCRCrawlPriority, 500); q != routing.PGCRCrawl {
+		t.Fatalf("501st run went to %s, want bulk", q)
+	}
+	if q := pgcrQueueFor(100000, routing.PGCRCrawl, 0); q != routing.PGCRCrawl {
+		t.Fatalf("uncapped bulk run went to %s", q)
 	}
 }
