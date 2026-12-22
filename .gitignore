@@ -24,3 +24,5 @@ tilt.log
 
 # Local data
 .raidhub/
+# Local cron schedule (selected by CRON_JOBS_FILE in .env)
+infrastructure/cron/jobs.local.crontab

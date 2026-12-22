@@ -1,0 +1,2 @@
+<!-- No memory overrides: ClickHouse defaults. CLICKHOUSE_MEMORY_CONFIG (Services/.env) can select low-memory.xml. -->
+<clickhouse></clickhouse>
