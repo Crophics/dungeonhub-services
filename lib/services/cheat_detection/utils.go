@@ -24,11 +24,12 @@ func resultsAdjustedIfSolo(instance *Instance, instanceResult ResultTuple, playe
 			combinedExplanation = fmt.Sprintf("Solo, %s, [%s]", instanceResult.Explanation, player.Explanation)
 		}
 
-		return ResultTuple{
+		combinedResult := ResultTuple{
 			Probability: maxPrb,
 			Explanation: combinedExplanation,
 			Reason:      player.Reason | instanceResult.Reason | Solo,
-		}, map[int64]ResultTuple{player.MembershipId: {
+		}
+		return combinedResult, map[int64]ResultTuple{player.MembershipId: {
 			MembershipId: player.MembershipId,
 			Probability:  maxPrb,
 			Explanation:  combinedExplanation,
