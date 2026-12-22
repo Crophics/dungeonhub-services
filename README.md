@@ -205,6 +205,24 @@ Plain `make up` runs it in development mode, which skips two of every three inst
 latest stored instance, so on an empty database set `ATLAS_PROD_FLAGS="--target=<instance id>"` in `.env` for the first
 start.
 
+Production has no default passwords. `make up-prod` stops until `POSTGRES_PASSWORD`, `POSTGRES_READONLY_PASSWORD`,
+`RABBITMQ_PASSWORD`, `CLICKHOUSE_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` are set in `.env` (`openssl rand -hex 32` for each).
+The API connects as `readonly` for reads, so give it the same Postgres, RabbitMQ and ClickHouse passwords.
+
+An existing volume keeps the Postgres, RabbitMQ and Grafana passwords it was created with; `.env` alone does not change
+them. Change them in the running containers first, then set the same values in `.env`:
+
+```bash
+docker compose exec postgres psql -U dev -d raidhub -c '\password dev' -c '\password readonly'
+docker compose exec rabbitmq rabbitmqctl change_password dev   # prompts for the password
+docker compose exec grafana grafana cli admin reset-admin-password '<new password>'
+```
+
+ClickHouse reads its password from `.env` each time its container is recreated.
+
+All ports are published on `127.0.0.1` only. To reach one from another device, use an SSH tunnel or a reverse proxy;
+`BIND_ADDRESS` in `.env` publishes all of them on another address.
+
 **Infrastructure services:**
 
 ```bash
@@ -311,12 +329,12 @@ BUNGIE_API_KEY=your_api_key
 # IPv6 (optional for Zeus - enables load balancing)
 ZEUS_IPV6=2001:db8::1  # Base IPv6 address for load balancing
 
-# PostgreSQL (uses default 'postgres' user with no password)
+# PostgreSQL (development default: user 'dev', password 'password')
 POSTGRES_PORT=5432
 
-# RabbitMQ (uses default 'guest' user with 'guest' password)
+# RabbitMQ (development default: user 'dev', password 'password')
 
-# ClickHouse (uses default 'default' user with no password)
+# ClickHouse (development default: user 'default', no password)
 
 # Webhooks
 ATLAS_WEBHOOK_URL=discord_webhook_url

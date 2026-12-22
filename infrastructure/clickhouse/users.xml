@@ -1,15 +1,17 @@
 <?xml version="1.0"?>
-<!-- ClickHouse user configuration for development -->
+<!-- No password here: the image writes CLICKHOUSE_PASSWORD (Services/.env) to users.d/default-user.xml, and a second
+     definition would stop the server. Without that variable the password is empty. -->
 <clickhouse>
     <users>
         <default>
-            <password></password>
             <networks>
                 <ip>::/0</ip>
             </networks>
             <profile>default</profile>
             <quota>default</quota>
             <access_management>1</access_management>
+            <!-- Needed to read Postgres through named_collections.xml; the image drops it once a password is set -->
+            <named_collection_control>1</named_collection_control>
         </default>
     </users>
 </clickhouse>

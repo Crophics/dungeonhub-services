@@ -19,3 +19,21 @@ services:
   cron:
     environment:
       - ENVIRONMENT=production
+
+  # Production has no default passwords: Compose stops if one of these is missing from Services/.env.
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      POSTGRES_READONLY_PASSWORD: "${POSTGRES_READONLY_PASSWORD:?set POSTGRES_READONLY_PASSWORD in .env}"
+
+  rabbitmq:
+    environment:
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}"
+
+  clickhouse:
+    environment:
+      CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env}"
+
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}"
