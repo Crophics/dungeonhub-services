@@ -34,6 +34,7 @@ RUN apk add --no-cache dcron tzdata bash supervisor
 
 # Copy binaries from build stage
 COPY --from=build /out/ /RaidHub/bin/
+COPY --chmod=755 infrastructure/cron/run-job /RaidHub/bin/run-job
 
 # Copy cron manager binary separately
 COPY --from=build /out/cron-manager /usr/local/bin/cron-manager

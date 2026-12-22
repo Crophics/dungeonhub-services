@@ -1,20 +1,11 @@
 # DungeonHub Services - Cron Jobs
 #
-# Install this crontab with: crontab infrastructure/cron/jobs.crontab
+# The cron container (docker-compose.yml) mounts this file as root's crontab.
 #
-# CRITICAL: Ensure .env file exists at ENV_PATH
+# Every tool must be started through /RaidHub/bin/run-job. It gives the tool the container's environment (database
+# addresses, .env values), which crond does not pass on. Do not add NAME=value lines: dcron rejects them.
 #
-# After editing this file:
-#   1. Update RAIDHUB_HOME below with your actual path
-#   2. Install: crontab infrastructure/cron/jobs.crontab
-#   3. Verify: crontab -l
-
-# Environment variables
-HOME=/RaidHub   
-ENV_PATH=/RaidHub/.env
-PATH=/RaidHub/bin:/usr/local/bin:/usr/bin:/bin
-STDOUT=/var/log/raidhub/cron.log
-STDERR=/var/log/raidhub/cron.err
+# Host install: run `make tools` in /RaidHub (which also copies run-job to bin/), then `make cron`.
 
 # ============================================================================
 # Database Materialized View Refreshes
@@ -23,20 +14,20 @@ STDERR=/var/log/raidhub/cron.err
 # Individual Global Leaderboard - Daily at 10:05 AM UTC
 # id: refresh-view-individual-global-leaderboard
 # Uses Go tool (handles cache refresh + clear automatically)
-5 10 * * * refresh-view individual_global_leaderboard
+5 10 * * * /RaidHub/bin/run-job refresh-view individual_global_leaderboard
 
 # Individual Dungeon Leaderboard - Daily at 9:05 AM UTC
 # id: refresh-view-individual-dungeon-leaderboard
 # Uses Go tool (handles cache refresh + clear automatically)
-5 9 * * * refresh-view individual_dungeon_leaderboard
+5 9 * * * /RaidHub/bin/run-job refresh-view individual_dungeon_leaderboard
 
 # Dungeon Contest / Day-One Leaderboard - Daily at 5:00 PM UTC
 # id: refresh-view-dungeon-contest-leaderboard
-0 17 * * * refresh-view dungeon_contest_leaderboard
+0 17 * * * /RaidHub/bin/run-job refresh-view dungeon_contest_leaderboard
 
 # Team Activity Version Leaderboard - Daily at 7:00 PM UTC
 # id: refresh-view-team-activity-version-leaderboard
-0 19 * * * refresh-view team_activity_version_leaderboard
+0 19 * * * /RaidHub/bin/run-job refresh-view team_activity_version_leaderboard
 
 # ============================================================================
 # Process Missed PGCRs
@@ -44,7 +35,7 @@ STDERR=/var/log/raidhub/cron.err
 
 # Process missed PGCRs every 15 minutes (with lock file to prevent overlapping runs)
 # id: process-missed-pgcrs
-*/15 * * * * flock -n /tmp/process-missed-pgcrs.lock -c "process-missed-pgcrs"
+*/15 * * * * /usr/bin/flock -n /tmp/process-missed-pgcrs.lock /RaidHub/bin/run-job process-missed-pgcrs
 
 # ============================================================================
 # Manifest Management
@@ -52,9 +43,9 @@ STDERR=/var/log/raidhub/cron.err
 
 # Manifest Downloader - Checks the manifest more during peak hours
 # id: manifest-downloader
-*/5 17 * * * manifest-downloader --out="/RaidHub/defs"
-*/15 18 * * * manifest-downloader --out="/RaidHub/defs"
-0 */4 * * * manifest-downloader --out="/RaidHub/defs"
+*/5 17 * * * /RaidHub/bin/run-job manifest-downloader --out="/RaidHub/defs"
+*/15 18 * * * /RaidHub/bin/run-job manifest-downloader --out="/RaidHub/defs"
+0 */4 * * * /RaidHub/bin/run-job manifest-downloader --out="/RaidHub/defs"
 
 # ============================================================================
 # Clan Crawl
@@ -62,7 +53,7 @@ STDERR=/var/log/raidhub/cron.err
 
 # Leaderboard Clan Crawl - Clan crawl for top leaderboard players, weekly on Monday at 12:00 PM UTC
 # id: leaderboard-clan-crawl
-0 12 * * 1 leaderboard-clan-crawl
+0 12 * * 1 /RaidHub/bin/run-job leaderboard-clan-crawl
 
 # ============================================================================
 # Cheater Detection
@@ -70,7 +61,7 @@ STDERR=/var/log/raidhub/cron.err
 
 # Cheat Detection - Cheater detection and account maintenance, 4 times daily at 5:30 AM, 1:30 PM, 7:30 PM, 11:30 PM UTC
 # id: cheat-detection
-30 5,13,19,23 * * * cheat-detection
+30 5,13,19,23 * * * /RaidHub/bin/run-job cheat-detection
 
 # ============================================================================
 # Checkpoint bots
@@ -78,4 +69,4 @@ STDERR=/var/log/raidhub/cron.err
 
 # Flag accounts that live in checkpoint lobbies (cheat_level 2: off the leaderboards, their runs untouched)
 # id: flag-checkpoint-bots
-20 4 * * * flock -n /tmp/flag-checkpoint-bots.lock -c "flag-checkpoint-bots"
+20 4 * * * /usr/bin/flock -n /tmp/flag-checkpoint-bots.lock /RaidHub/bin/run-job flag-checkpoint-bots

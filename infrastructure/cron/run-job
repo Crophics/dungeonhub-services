@@ -1,0 +1,38 @@
+#!/bin/sh
+# Runs one scheduled tool with the environment it needs:
+#
+#   /RaidHub/bin/run-job <tool> [args...]
+#
+# crond starts jobs without the container's environment (Docker service addresses, .env values) and dcron rejects
+# NAME=value lines in the crontab, so the environment is restored here from the container's first process.
+# On a host install there is no container environment, and the tools read everything from ENV_PATH instead.
+
+if [ -f /.dockerenv ] || [ -f /run/.containerenv ]; then
+    while IFS= read -r -d '' entry; do
+        case "${entry%%=*}" in
+            '' | [0-9]* | *[!A-Za-z0-9_]*) ;;
+            *) export "${entry%%=*}=${entry#*=}" ;;
+        esac
+    done < /proc/1/environ
+fi
+
+export PATH="/RaidHub/bin:/usr/local/bin:/usr/bin:/bin"
+export ENV_PATH="${ENV_PATH:-/RaidHub/.env}"
+export STDOUT="${STDOUT:-/var/log/raidhub/cron.log}"
+export STDERR="${STDERR:-/var/log/raidhub/cron.err}"
+
+"$@"
+status=$?
+
+if [ "$status" -ne 0 ]; then
+    # crond discards job output, so a tool that dies before it can log would otherwise fail silently.
+    message="$(date -u +%Y-%m-%dT%H:%M:%SZ) run-job: '$*' exited with status $status"
+    mkdir -p "$(dirname "$STDERR")"
+    echo "$message" >> "$STDERR"
+    echo "$message" >&2
+    if [ -w /proc/1/fd/2 ]; then
+        echo "$message" > /proc/1/fd/2
+    fi
+fi
+
+exit "$status"

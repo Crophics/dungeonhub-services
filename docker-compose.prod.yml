@@ -1,0 +1,21 @@
+# Production settings, applied on top of docker-compose.yml:
+#   make up-prod
+
+services:
+  atlas:
+    # Production mode: every instance is crawled. ATLAS_PROD_FLAGS (Services/.env) overrides the flags.
+    command: ${ATLAS_PROD_FLAGS:---max-workers=250}
+    environment:
+      - ENVIRONMENT=production
+
+  hermes:
+    environment:
+      - ENVIRONMENT=production
+
+  zeus:
+    environment:
+      - ENVIRONMENT=production
+
+  cron:
+    environment:
+      - ENVIRONMENT=production

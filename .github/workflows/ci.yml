@@ -61,6 +61,9 @@ jobs:
       - name: Seed database
         run: make seed
 
+      - name: Check that scheduled jobs reach the databases
+        run: ./infrastructure/cron/smoke-test.sh
+
       - name: Stop Docker services
         if: always()
         run: make down
