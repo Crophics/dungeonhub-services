@@ -12,7 +12,6 @@ import (
 	"raidhub/lib/utils/logging"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -147,9 +146,7 @@ func streamJobLogs(w http.ResponseWriter, job *Job) {
 
 	// Build command
 	cmd := exec.Command("bash", "-c", job.Command)
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		Setpgid: false,
-	}
+	cmd.SysProcAttr = jobSysProcAttr()
 
 	// Set environment variables - inherit from container, override with crontab
 	cmdEnv := os.Environ() // Start with container environment
@@ -339,9 +336,7 @@ func executeJob(job *Job) {
 	cmd := exec.Command("bash", "-c", job.Command)
 
 	// Prevent setpgid errors in Docker by setting SysProcAttr
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		Setpgid: false,
-	}
+	cmd.SysProcAttr = jobSysProcAttr()
 
 	// Set environment variables - inherit from container, override with crontab
 	cmdEnv := os.Environ() // Start with container environment
