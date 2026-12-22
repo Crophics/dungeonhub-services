@@ -160,8 +160,9 @@ type DestinyActivityHistoryResults struct {
 }
 
 type DestinyHistoricalStatsPeriodGroup struct {
-	Period          string                         `json:"period"`
-	ActivityDetails DestinyHistoricalStatsActivity `json:"activityDetails"`
+	Period          string                                 `json:"period"`
+	ActivityDetails DestinyHistoricalStatsActivity         `json:"activityDetails"`
+	Values          map[string]DestinyHistoricalStatsValue `json:"values"`
 }
 
 type LinkedProfiles struct {

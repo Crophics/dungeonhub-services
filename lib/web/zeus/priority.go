@@ -3,19 +3,25 @@ package zeus
 
 import "context"
 
-// PriorityHeader marks a request's class for Zeus's stats.bungie.net rate limiting. Zeus strips it before
-// forwarding to Bungie.
+// PriorityHeader marks a request's class for Zeus's rate limiting. Zeus strips it before forwarding to Bungie.
 const PriorityHeader = "X-Zeus-Priority"
 
-// PriorityRealtime marks latency-sensitive traffic: Atlas's live PGCR crawling and on-demand profile lookups.
-// Requests without it are bulk (history backfills, refreshes, retries, tools), which Zeus can cap with
-// --bulk-stats-rps and --bulk-www-rps so realtime traffic keeps the rest of the per-IP budget.
-const PriorityRealtime = "realtime"
+// Priority classes, highest first. When requests wait for the per-IP budget, Zeus always serves the highest class
+// that has one waiting, so a lower class only gets what the classes above it leave.
+const (
+	// PriorityRealtime marks Atlas's live PGCR crawling (and the tiny availability check).
+	PriorityRealtime = "realtime"
+	// PrioritySearch marks work for a profile somebody just opened.
+	PrioritySearch = "search"
+	// PriorityRefresh marks scheduled jobs that must finish in reasonable time, such as the weekly clan crawl.
+	PriorityRefresh = "refresh"
+	// PriorityBulk is every request without a known class: history backfills, refreshes, retries and tools.
+	// Zeus can also cap it with --bulk-stats-rps and --bulk-www-rps.
+	PriorityBulk = "bulk"
+)
 
-// IsRealtime reports whether a header value marks realtime traffic.
-func IsRealtime(value string) bool {
-	return value == PriorityRealtime
-}
+// Priorities lists the classes, highest first.
+var Priorities = []string{PriorityRealtime, PrioritySearch, PriorityRefresh, PriorityBulk}
 
 type priorityKey struct{}
 

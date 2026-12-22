@@ -31,28 +31,19 @@ func ActivityHistoryTopic() processing.Topic {
 	}, processActivityHistory)
 }
 
-// ActivityHistoryPriorityTopic crawls the history of players whose profile was just opened (API). Every Bungie
-// request uses Zeus's realtime lane and the runs found go to pgcr_crawl_priority.
+// ActivityHistoryPriorityTopic serves the profiles people have open (API). The API repeats a player while their
+// profile stays open; only the first message reads the history, the rest just record that somebody is watching.
 func ActivityHistoryPriorityTopic() processing.Topic {
 	return processing.NewTopic(processing.TopicConfig{
-		QueueName:             routing.ActivityCrawlPriority,
-		MinWorkers:            2,
-		MaxWorkers:            8,
-		DesiredWorkers:        3,
-		KeepInReady:           true,
-		PrefetchCount:         1,
-		ScaleUpThreshold:      10,
-		ScaleDownThreshold:    2,
-		ScaleUpPercent:        0.5,
-		ScaleDownPercent:      0.1,
-		MinWorkersPerStep:     1,
-		MaxWorkersPerStep:     4,
-		ConsecutiveChecksUp:   1,
-		ConsecutiveChecksDown: 3,
-		ScaleCooldown:         30 * time.Second,
-		BungieSystemDeps:      []string{"Destiny2", "Activities"},
-		MaxRetryCount:         3,
-		RetryDelay:            processing.ExponentialRetryDelay(5 * time.Second),
+		QueueName:        routing.ActivityCrawlPriority,
+		MinWorkers:       8,
+		MaxWorkers:       8,
+		DesiredWorkers:   8,
+		KeepInReady:      true,
+		PrefetchCount:    1,
+		BungieSystemDeps: []string{"Destiny2", "Activities"},
+		MaxRetryCount:    3,
+		RetryDelay:       processing.ExponentialRetryDelay(5 * time.Second),
 	}, processActivityHistoryPriority)
 }
 
@@ -61,8 +52,8 @@ func processActivityHistoryPriority(worker processing.WorkerInterface, message a
 	if err != nil {
 		return err
 	}
-	ctx := zeus.WithPriority(worker.Context(), zeus.PriorityRealtime)
-	if err := player.UpdateActivityHistoryPriority(ctx, membershipId); err != nil {
+	ctx := zeus.WithPriority(worker.Context(), zeus.PrioritySearch)
+	if err := player.LoadOpenedProfile(ctx, membershipId); err != nil {
 		worker.Error("PRIORITY_ACTIVITY_HISTORY_PROCESSING_ERROR", err, map[string]any{
 			logging.MEMBERSHIP_ID: membershipId,
 		})

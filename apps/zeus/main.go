@@ -21,6 +21,7 @@ import (
 
 	"raidhub/lib/env"
 	"raidhub/lib/utils/logging"
+	"raidhub/lib/web/zeus"
 )
 
 const (
@@ -35,8 +36,8 @@ var (
 	dev           = flag.Bool("dev", false, "disable round robin for development (single transport)")
 	ipv6interface = flag.String("interface", DEFAULT_INTERFACE, "ipv6 interface")
 	ipv6n         = flag.Int("v6_n", 16, "number of sequential ipv6 addresses")
-	bulkStatsRps  = flag.Float64("bulk-stats-rps", 0, "per-IP cap for stats.bungie.net requests without realtime priority (0 = no cap); realtime (Atlas) keeps the rest of the 40/s")
-	bulkWwwRps    = flag.Float64("bulk-www-rps", 0, "per-IP cap for www.bungie.net requests without realtime priority (0 = no cap); realtime (profile lookups) keeps the rest")
+	bulkStatsRps  = flag.Float64("bulk-stats-rps", 0, "per-IP cap for background stats.bungie.net requests (0 = no cap); live runs and opened profiles always go first")
+	bulkWwwRps    = flag.Float64("bulk-www-rps", 0, "per-IP cap for background www.bungie.net requests (0 = no cap); opened profiles always go first")
 	securityKey   = ""
 	logger        = logging.NewLogger("zeus")
 )
@@ -45,8 +46,8 @@ type transport struct {
 	nW      int64
 	nS      int64
 	rt      []http.RoundTripper
-	statsRl []*rate.Limiter
-	wwwRl   []*rate.Limiter
+	statsRl []*laneLimiter
+	wwwRl   []*laneLimiter
 	// statsBulkRl[i] / wwwBulkRl[i] cap bulk traffic on IP i (an empty slice: no cap)
 	statsBulkRl []*rate.Limiter
 	wwwBulkRl   []*rate.Limiter
@@ -105,8 +106,8 @@ func main() {
 			proxyTransport.rt = append(proxyTransport.rt, rt)
 
 			// Initialize rate limiters per IP (always enabled)
-			proxyTransport.statsRl = append(proxyTransport.statsRl, rate.NewLimiter(rate.Every(time.Second/40), 90))
-			proxyTransport.wwwRl = append(proxyTransport.wwwRl, rate.NewLimiter(rate.Every(time.Second/12), 25))
+			proxyTransport.statsRl = append(proxyTransport.statsRl, newLaneLimiter(rate.Every(time.Second/40), 90))
+			proxyTransport.wwwRl = append(proxyTransport.wwwRl, newLaneLimiter(rate.Every(time.Second/12), 25))
 			addr = addr.Next()
 		}
 		logger.Info("IPV6_LOAD_BALANCING_ENABLED", map[string]any{
@@ -129,8 +130,8 @@ func main() {
 			return d.DialContext(ctx, network, addr)
 		}
 		proxyTransport.rt = append(proxyTransport.rt, rt)
-		proxyTransport.statsRl = append(proxyTransport.statsRl, rate.NewLimiter(rate.Every(time.Second/40), 90))
-		proxyTransport.wwwRl = append(proxyTransport.wwwRl, rate.NewLimiter(rate.Every(time.Second/8), 20))
+		proxyTransport.statsRl = append(proxyTransport.statsRl, newLaneLimiter(rate.Every(time.Second/40), 90))
+		proxyTransport.wwwRl = append(proxyTransport.wwwRl, newLaneLimiter(rate.Every(time.Second/8), 20))
 		logger.Info("IPV6_SINGLE_TRANSPORT_MODE", map[string]any{
 			"interface":   *ipv6interface,
 			"round_robin": false,
@@ -138,8 +139,8 @@ func main() {
 	} else {
 		// No IPv6: use default transport (single transport)
 		proxyTransport.rt = append(proxyTransport.rt, http.DefaultTransport)
-		proxyTransport.statsRl = append(proxyTransport.statsRl, rate.NewLimiter(rate.Every(time.Second/40), 90))
-		proxyTransport.wwwRl = append(proxyTransport.wwwRl, rate.NewLimiter(rate.Every(time.Second/12), 25))
+		proxyTransport.statsRl = append(proxyTransport.statsRl, newLaneLimiter(rate.Every(time.Second/40), 90))
+		proxyTransport.wwwRl = append(proxyTransport.wwwRl, newLaneLimiter(rate.Every(time.Second/12), 25))
 		logger.Info("USING_DEFAULT_TRANSPORT", map[string]any{
 			"round_robin": false,
 		})
@@ -157,9 +158,9 @@ func main() {
 	}
 	if *bulkStatsRps > 0 || *bulkWwwRps > 0 {
 		logger.Info("BULK_CAPS_ENABLED", map[string]any{
-			"bulk_stats_rps_per_ip":    *bulkStatsRps,
-			"bulk_www_rps_per_ip":      *bulkWwwRps,
-			"realtime_priority_header": "X-Zeus-Priority: realtime",
+			"bulk_stats_rps_per_ip": *bulkStatsRps,
+			"bulk_www_rps_per_ip":   *bulkWwwRps,
+			"priorities":            zeus.Priorities,
 		})
 	}
 
@@ -219,7 +220,7 @@ func main() {
 }
 
 func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
-	var rl *rate.Limiter
+	var rl *laneLimiter
 	var n int64
 	var rt http.RoundTripper
 	var endpointType string

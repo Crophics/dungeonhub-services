@@ -1,65 +1,61 @@
 package player
 
 import (
-	"errors"
 	"testing"
+	"time"
 
 	"raidhub/lib/messaging/routing"
+	"raidhub/lib/services/profile_load"
+	"raidhub/lib/web/bungie"
 )
 
-func TestQueueHistoryInstancesPublishesEachDistinctId(t *testing.T) {
-	ids := make(chan int64, 5)
-	for _, id := range []int64{11, 12, 11, 13, 12} {
-		ids <- id
-	}
-	close(ids)
-
-	var published []int64
-	count, failed := queueHistoryInstances(ids, func(id int64) error {
-		published = append(published, id)
-		return nil
+func TestMergeRunsKeepsEachRunOnceNewestFirst(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, time.January, d, 0, 0, 0, 0, time.UTC) }
+	got := mergeRuns([]profile_load.Run{
+		{InstanceId: 1, DateStarted: day(1), TimePlayedSeconds: 10},
+		{InstanceId: 2, DateStarted: day(2), Completed: true},
+		{InstanceId: 1, DateStarted: day(1), Completed: true, TimePlayedSeconds: 5}, // second character
 	})
-
-	if count != 5 || failed != 0 {
-		t.Fatalf("count=%d failed=%d, want 5 and 0", count, failed)
+	if len(got) != 2 || got[0].InstanceId != 2 || got[1].InstanceId != 1 {
+		t.Fatalf("got %+v, want runs 2 and 1", got)
 	}
-	if want := []int64{11, 12, 13}; len(published) != len(want) || published[0] != 11 || published[1] != 12 || published[2] != 13 {
-		t.Fatalf("published %v, want %v", published, want)
+	if !got[1].Completed || got[1].TimePlayedSeconds != 15 {
+		t.Fatalf("characters not merged: %+v", got[1])
 	}
 }
 
-func TestQueueHistoryInstancesCountsFailuresAndKeepsDraining(t *testing.T) {
-	ids := make(chan int64, 3)
-	ids <- 1
-	ids <- 2
-	ids <- 3
-	close(ids)
-
-	calls := 0
-	count, failed := queueHistoryInstances(ids, func(id int64) error {
-		calls++
-		if id == 2 {
-			return errors.New("broker down")
+func TestHistoryRunFinishedNeedsCompletionReasonZero(t *testing.T) {
+	row := func(completed, reason float32) bungie.DestinyHistoricalStatsPeriodGroup {
+		value := func(v float32) bungie.DestinyHistoricalStatsValue {
+			return bungie.DestinyHistoricalStatsValue{Basic: bungie.DestinyHistoricalStatsValuePair{Value: v}}
 		}
-		return nil
-	})
-
-	if count != 3 || failed != 1 || calls != 3 {
-		t.Fatalf("count=%d failed=%d calls=%d, want 3, 1 and 3", count, failed, calls)
+		return bungie.DestinyHistoricalStatsPeriodGroup{
+			Period: "2026-01-01T00:00:00Z",
+			Values: map[string]bungie.DestinyHistoricalStatsValue{"completed": value(completed), "completionReason": value(reason)},
+		}
+	}
+	for _, c := range []struct {
+		completed, reason float32
+		want              bool
+	}{{1, 0, true}, {1, 255, false}, {0, 0, false}} {
+		run, err := historyRun(row(c.completed, c.reason))
+		if err != nil || run.Completed != c.want {
+			t.Fatalf("completed=%v reason=%v: got %v (%v), want %v", c.completed, c.reason, run.Completed, err, c.want)
+		}
 	}
 }
 
-func TestPgcrQueueForCapsPriorityRuns(t *testing.T) {
-	if q := pgcrQueueFor(0, routing.PGCRCrawlPriority, 500); q != routing.PGCRCrawlPriority {
-		t.Fatalf("first run went to %s", q)
+func TestRunPriorityFallsWithAge(t *testing.T) {
+	now := time.Date(2026, time.December, 22, 0, 0, 0, 0, time.UTC)
+	if p := runPriority(now.AddDate(0, 0, -3), now); p != routing.PGCRCrawlRankedMaxPriority {
+		t.Fatalf("a run from this week got priority %d", p)
 	}
-	if q := pgcrQueueFor(499, routing.PGCRCrawlPriority, 500); q != routing.PGCRCrawlPriority {
-		t.Fatalf("500th run went to %s", q)
-	}
-	if q := pgcrQueueFor(500, routing.PGCRCrawlPriority, 500); q != routing.PGCRCrawl {
-		t.Fatalf("501st run went to %s, want bulk", q)
-	}
-	if q := pgcrQueueFor(100000, routing.PGCRCrawl, 0); q != routing.PGCRCrawl {
-		t.Fatalf("uncapped bulk run went to %s", q)
+	last := uint8(routing.PGCRCrawlRankedMaxPriority)
+	for months := 0; months < 60; months++ {
+		p := runPriority(now.AddDate(0, -months, 0), now)
+		if p > last || p < 1 {
+			t.Fatalf("priority %d after %d months, previous %d", p, months, last)
+		}
+		last = p
 	}
 }

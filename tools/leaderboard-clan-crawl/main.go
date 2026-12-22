@@ -38,9 +38,9 @@ func LeaderboardClanCrawl() {
 		"purpose":       "leaderboard_maintenance",
 	})
 
-	// Realtime lane: background www.bungie.net traffic is capped (zeus --bulk-www-rps) and the player crawl
-	// uses all of it, so on the bulk lane every request here timed out. Concurrency stays at --reqs.
-	ctx, cancel := context.WithCancel(zeus.WithPriority(context.Background(), zeus.PriorityRealtime))
+	// Refresh lane: background www.bungie.net traffic is capped (zeus --bulk-www-rps) and the player crawl
+	// uses all of it, so on the bulk lane every request here timed out. Opened profiles still go first. Concurrency stays at --reqs.
+	ctx, cancel := context.WithCancel(zeus.WithPriority(context.Background(), zeus.PriorityRefresh))
 	defer cancel()
 
 	postgres.Wait()

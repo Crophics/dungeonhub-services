@@ -13,7 +13,9 @@ import (
 	"raidhub/lib/messaging/publishing"
 	qw "raidhub/lib/messaging/queue-workers"
 	"raidhub/lib/messaging/rabbit"
+	"raidhub/lib/messaging/routing"
 	"raidhub/lib/monitoring"
+	"raidhub/lib/services/profile_load"
 	"raidhub/lib/utils/logging"
 	"sync"
 	"syscall"
@@ -83,6 +85,7 @@ func main() {
 		qw.CharacterFillTopic(),
 		qw.ClanCrawlTopic(),
 		qw.PgcrCrawlTopic(),
+		qw.PgcrCrawlRankedTopic(),
 		qw.PgcrCrawlPriorityTopic(),
 		qw.InstanceCheatCheckTopic(),
 		qw.InstanceStoreTopic(),
@@ -167,6 +170,11 @@ func main() {
 		}
 		mutex.Unlock()
 	}
+
+	if *topicType == "" || *topicType == routing.PGCRCrawlPriority {
+		go profile_load.RunDispatcher(ctx)
+	}
+	go qw.WatchRankedBacklog(ctx)
 
 	// Keep running until cancelled
 	HermesLogger.Info("ALL_TOPICS_STARTED", map[string]any{})

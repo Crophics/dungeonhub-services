@@ -305,7 +305,7 @@ func (tm *TopicManager) startWorkerGoroutine(workerID int) (*Worker, error) {
 		false, // delete when unused
 		false, // exclusive
 		false, // no-wait
-		nil,   // arguments
+		tm.config.QueueArgs(),
 	)
 
 	if err != nil {
@@ -684,7 +684,7 @@ func (tm *TopicManager) getQueueDepth() (int, error) {
 		false, // delete when unused
 		false, // exclusive
 		false, // no-wait
-		nil,   // arguments
+		tm.config.QueueArgs(),
 	)
 	if err != nil {
 		// If channel error, invalidate it

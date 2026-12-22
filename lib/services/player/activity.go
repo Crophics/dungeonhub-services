@@ -2,12 +2,17 @@ package player
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"raidhub/lib/messaging/publishing"
 	"raidhub/lib/messaging/routing"
 	"raidhub/lib/services/dungeon_catalog"
+	"raidhub/lib/services/pgcr_processing"
+	"raidhub/lib/services/profile_load"
 	"raidhub/lib/utils/logging"
 	"raidhub/lib/web/bungie"
 )
@@ -16,12 +21,6 @@ import (
 // Season of the Haunted launch reset, from which activityWasStartedFromBeginning makes full clears verifiable
 // (CLAUDE.md, D1). Older history rows are skipped and paging stops at them.
 var BackfillHistorySince = time.Date(2022, time.May, 24, 17, 0, 0, 0, time.UTC)
-
-// PriorityHistoryRuns caps how many runs a profile visit queues on pgcr_crawl_priority. History pages arrive
-// newest first, so these are about the player's most recent runs; the rest of the history goes to the bulk
-// pgcr_crawl queue, so a visit to a player with tens of thousands of runs cannot flood the realtime lane (which
-// Atlas shares).
-const PriorityHistoryRuns = 500
 
 type historyPass struct {
 	mode int
@@ -48,16 +47,80 @@ func legacyHistoryFilter(rule dungeon_catalog.LegacyRule) bungie.HistoryFilter {
 	}
 }
 
-// UpdateActivityHistory crawls a player's activity history for the background backfill and queues the runs it
-// finds on pgcr_crawl.
+// UpdateActivityHistory crawls a player's activity history for the background backfill and queues the runs that are
+// not stored yet: the ones the player finished on pgcr_crawl_ranked, newest first, the rest on pgcr_crawl.
 func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
-	return updateActivityHistory(ctx, membershipId, routing.PGCRCrawl, 0)
+	var runs []profile_load.Run
+	var mu sync.Mutex
+	read, err := readHistory(ctx, membershipId, 1, func(rows []profile_load.Run) error {
+		mu.Lock()
+		defer mu.Unlock()
+		runs = append(runs, rows...)
+		return nil
+	})
+	if err != nil || !read {
+		return err
+	}
+
+	runs = mergeRuns(runs)
+	ids := make([]int64, len(runs))
+	for i, r := range runs {
+		ids[i] = r.InstanceId
+	}
+	known, err := profile_load.StoredOrDropped(ids)
+	if err != nil {
+		return err
+	}
+	finished, unfinished := 0, 0
+	for _, r := range runs {
+		if _, ok := known[r.InstanceId]; ok {
+			continue
+		}
+		if r.Completed {
+			finished++
+			err = publishing.PublishInt64MessageWithPriority(ctx, routing.PGCRCrawlRanked, r.InstanceId, runPriority(r.DateStarted, time.Now()))
+		} else {
+			unfinished++
+			err = publishing.PublishInt64Message(ctx, routing.PGCRCrawl, r.InstanceId)
+		}
+		if err != nil {
+			return err // retried: runs queued twice are fetched once
+		}
+	}
+	logger.Info("ACTIVITY_HISTORY_QUEUED", map[string]any{
+		logging.MEMBERSHIP_ID: membershipId,
+		logging.COUNT:         len(runs),
+		"finished":            finished,
+		"unfinished":          unfinished,
+	})
+	return UpdateHistoryLastCrawled(membershipId)
 }
 
-// UpdateActivityHistoryPriority crawls the history of a player whose profile was just opened and queues the runs
-// on pgcr_crawl_priority. A player not stored yet (or without a membership type) is crawled first, so a first
-// visit still gets their history. ctx should carry zeus.WithPriority so every Bungie request uses the realtime lane.
-func UpdateActivityHistoryPriority(ctx context.Context, membershipId int64) error {
+// LoadOpenedProfile runs when somebody opens (or keeps open) a profile: it reads the player's history, unless that
+// was done within the last hour, and hands the missing runs to profile_load, which fetches them ahead of the
+// background history. A player not stored yet (or without a membership type) is crawled first, so a first visit
+// still gets their history. ctx should carry zeus.PrioritySearch.
+func LoadOpenedProfile(ctx context.Context, membershipId int64) error {
+	open, err := profile_load.Open(membershipId)
+	if err != nil {
+		return err
+	}
+	if !open {
+		logger.Warn("TOO_MANY_PROFILES_LOADING", nil, map[string]any{logging.MEMBERSHIP_ID: membershipId})
+		return publishing.PublishInt64Message(ctx, routing.ActivityCrawl, membershipId)
+	}
+	claimed, err := profile_load.ClaimRead(membershipId)
+	if err != nil || !claimed {
+		return err
+	}
+	if err := loadHistory(ctx, membershipId); err != nil {
+		profile_load.ReleaseRead(membershipId)
+		return err
+	}
+	return nil
+}
+
+func loadHistory(ctx context.Context, membershipId int64) error {
 	p, err := GetPlayer(membershipId)
 	if err != nil {
 		return err
@@ -67,157 +130,142 @@ func UpdateActivityHistoryPriority(ctx context.Context, membershipId int64) erro
 			return err
 		}
 	}
-	return updateActivityHistory(ctx, membershipId, routing.PGCRCrawlPriority, PriorityHistoryRuns)
-}
-
-// pgcrQueueFor returns the queue for the n-th (0-based) unique run of a history crawl: pgcrQueue for the first
-// limit runs (every run when limit is 0), pgcr_crawl after that.
-func pgcrQueueFor(n int, pgcrQueue string, limit int) string {
-	if limit > 0 && n >= limit {
-		return routing.PGCRCrawl
-	}
-	return pgcrQueue
-}
-
-func updateActivityHistory(ctx context.Context, membershipId int64, pgcrQueue string, priorityLimit int) error {
-	// Parse membership ID
-	logger.Debug("ACTIVITY_HISTORY_UPDATE_STARTED", map[string]any{
-		logging.MEMBERSHIP_ID: membershipId,
+	// Runs are handed over page by page, so fetching starts while older pages are still being read
+	read, err := readHistory(ctx, membershipId, 3, func(rows []profile_load.Run) error {
+		return profile_load.AddRuns(membershipId, mergeRuns(rows))
 	})
-
-	// Get player to check current privacy status
-	p, err := GetPlayer(membershipId)
 	if err != nil {
-		logger.Error("PLAYER_GET_ERROR", err, map[string]any{
-			logging.MEMBERSHIP_ID: membershipId,
-		})
 		return err
 	}
-	if p == nil {
-		logger.Warn("PLAYER_NOT_FOUND", nil, map[string]any{
-			logging.MEMBERSHIP_ID: membershipId,
-		})
-		return nil
+	if err := profile_load.FinishRead(membershipId); err != nil {
+		return err
 	}
-	if p.MembershipType == nil {
-		logger.Warn("PLAYER_MEMBERSHIP_TYPE_UNKNOWN", nil, map[string]any{
-			logging.MEMBERSHIP_ID: membershipId,
-		})
-		return nil
+	if read {
+		return UpdateHistoryLastCrawled(membershipId)
+	}
+	return nil
+}
+
+// runPriority maps a run's age to a message priority on pgcr_crawl_ranked, so newer runs are fetched first.
+func runPriority(started, now time.Time) uint8 {
+	months := now.Sub(started).Hours() / (24 * 30)
+	limits := []float64{1, 3, 6, 9, 12, 18, 24, 36}
+	for i, limit := range limits {
+		if months < limit {
+			return routing.PGCRCrawlRankedMaxPriority - uint8(i)
+		}
+	}
+	return routing.PGCRCrawlRankedMaxPriority - uint8(len(limits))
+}
+
+// mergeRuns returns each run once, newest first. A player who switched characters has one row per character; the
+// run counts as finished if any of them finished it.
+func mergeRuns(rows []profile_load.Run) []profile_load.Run {
+	index := make(map[int64]int, len(rows))
+	merged := make([]profile_load.Run, 0, len(rows))
+	for _, r := range rows {
+		if i, ok := index[r.InstanceId]; ok {
+			merged[i].Completed = merged[i].Completed || r.Completed
+			merged[i].TimePlayedSeconds += r.TimePlayedSeconds
+			continue
+		}
+		index[r.InstanceId] = len(merged)
+		merged = append(merged, r)
+	}
+	slices.SortStableFunc(merged, func(a, b profile_load.Run) int { return b.DateStarted.Compare(a.DateStarted) })
+	return merged
+}
+
+// historyRun converts a history row. Finished follows the same rule as a stored run's instance_player.completed.
+func historyRun(row bungie.DestinyHistoricalStatsPeriodGroup) (profile_load.Run, error) {
+	started, err := time.Parse(time.RFC3339, row.Period)
+	if err != nil {
+		return profile_load.Run{}, err
+	}
+	stat := func(key string) int { return int(row.Values[key].Basic.Value) }
+	return profile_load.Run{
+		InstanceId:        row.ActivityDetails.InstanceId,
+		Hash:              pgcr_processing.ResolveInstanceActivityHash(row.ActivityDetails),
+		DateStarted:       started,
+		Completed:         stat("completed") == 1 && stat("completionReason") == 0,
+		TimePlayedSeconds: stat("timePlayedSeconds"),
+	}, nil
+}
+
+// readHistory reads a player's whole dungeon history since BackfillHistorySince and passes it to emit in pieces,
+// from several goroutines. It returns false without an error when there is nothing to read (unknown or private
+// player), and an error worth retrying when any part could not be read.
+func readHistory(ctx context.Context, membershipId int64, pagesAtOnce int, emit func([]profile_load.Run) error) (bool, error) {
+	p, err := GetPlayer(membershipId)
+	if err != nil {
+		return false, err
+	}
+	if p == nil || p.MembershipType == nil {
+		logger.Warn("PLAYER_NOT_READY_FOR_HISTORY", nil, map[string]any{logging.MEMBERSHIP_ID: membershipId})
+		return false, nil
 	}
 	membershipType := *p.MembershipType
 
-	// Get all characters for this player
 	characters, err := GetPlayerCharacters(ctx, membershipId)
 	if err != nil {
-		logger.Warn("CHARACTERS_GET_ERROR", err, map[string]any{
-			logging.MEMBERSHIP_ID: membershipId,
-		})
-		return err
+		logger.Warn("CHARACTERS_GET_ERROR", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
+		return false, err
 	}
 
 	// One pass over Dungeon (mode 82) history, plus one filtered pass per legacy-mode rule
 	// (e.g. The Shattered Throne under Story mode before Lightfall).
 	catalog, err := dungeon_catalog.Get(ctx)
 	if err != nil {
-		logger.Warn("DUNGEON_CATALOG_UNAVAILABLE", err, map[string]any{
-			logging.MEMBERSHIP_ID: membershipId,
-		})
-		return err
+		logger.Warn("DUNGEON_CATALOG_UNAVAILABLE", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
+		return false, err
 	}
-	passes := historyPasses(catalog.LegacyRules())
 
-	// Fetch activity history for each character concurrently
 	var wg sync.WaitGroup
-	instanceIds := make(chan int64, 100)
-	hasPrivacyError := false
-	var privacyErrorMu sync.Mutex
-
-	wg.Add(len(characters))
+	var count atomic.Int64
+	passes := historyPasses(catalog.LegacyRules())
+	errs := make(chan error, len(characters)*len(passes))
 	for _, char := range characters {
-		go func(characterId int64) {
-			defer wg.Done()
-			for _, pass := range passes {
-				result := bungie.Client.GetActivityHistoryInChannel(ctx, membershipType, membershipId, characterId, 5, pass.mode, pass.keep, BackfillHistorySince, instanceIds)
-
-				if result.Error != nil {
-					logger.Warn("ACTIVITY_HISTORY_FETCH_ERROR", result.Error, map[string]any{
-						logging.MEMBERSHIP_ID: membershipId,
-						logging.CHARACTER_ID:  characterId,
-						"mode":                pass.mode,
+		for _, pass := range passes {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				errs <- bungie.Client.ReadActivityHistory(ctx, membershipType, membershipId, char.CharacterID, pagesAtOnce, pass.mode, pass.keep, BackfillHistorySince,
+					func(rows []bungie.DestinyHistoricalStatsPeriodGroup) error {
+						runs := make([]profile_load.Run, 0, len(rows))
+						for _, row := range rows {
+							run, err := historyRun(row)
+							if err != nil {
+								return err
+							}
+							runs = append(runs, run)
+						}
+						count.Add(int64(len(runs)))
+						return emit(runs)
 					})
-				}
-
-				// Check for privacy restriction
-				if result.PrivacyErrorCode == bungie.DestinyPrivacyRestriction {
-					privacyErrorMu.Lock()
-					hasPrivacyError = true
-					privacyErrorMu.Unlock()
-					return
-				}
-			}
-		}(char.CharacterID)
+			}()
+		}
 	}
+	wg.Wait()
+	close(errs)
 
-	// Close instanceIds channel when all fetches are done
-	go func() {
-		wg.Wait()
-		close(instanceIds)
-	}()
-
-	// Queue every run for the PGCR crawl, which skips runs already stored and fetches and stores the rest, so a
-	// player's whole dungeon history (and every fireteam member's clear in it) reaches the database.
-	published := 0
-	activityCount, failed := queueHistoryInstances(instanceIds, func(id int64) error {
-		queue := pgcrQueueFor(published, pgcrQueue, priorityLimit)
-		published++
-		return publishing.PublishInt64Message(ctx, queue, id)
-	})
-	if failed > 0 {
-		logger.Warn("HISTORY_INSTANCES_PUBLISH_FAILED", nil, map[string]any{
-			logging.MEMBERSHIP_ID: membershipId,
-			logging.COUNT:         failed,
-		})
+	private := false
+	for err := range errs {
+		var pageErr *bungie.HistoryPageError
+		switch {
+		case err == nil:
+		case errors.Is(err, bungie.ErrHistoryPrivate):
+			private = true
+		case errors.As(err, &pageErr) && !pageErr.Transient:
+			// Trying again gives the same answer (e.g. a deleted character), so keep what the others returned
+			logger.Warn("ACTIVITY_HISTORY_FETCH_ERROR", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
+		default:
+			return false, err
+		}
 	}
+	checkAndUpdatePrivacy(membershipId, private)
 	logger.Info("ACTIVITIES_FETCHED", map[string]any{
 		logging.MEMBERSHIP_ID: membershipId,
-		logging.COUNT:         activityCount,
+		logging.COUNT:         count.Load(),
 	})
-
-	// Update privacy status if it changed
-	checkAndUpdatePrivacy(membershipId, hasPrivacyError)
-
-	// Update the last crawled timestamp
-	err = UpdateHistoryLastCrawled(membershipId)
-	if err != nil {
-		logger.Warn("HISTORY_LAST_CRAWLED_UPDATE_ERROR", err, map[string]any{
-			logging.MEMBERSHIP_ID: membershipId,
-		})
-		return err
-	}
-
-	logger.Info("ACTIVITY_HISTORY_UPDATE_COMPLETE", map[string]any{
-		logging.MEMBERSHIP_ID: membershipId,
-		logging.ACTIVITIES:    activityCount,
-		logging.STATUS:        "success",
-	})
-
-	return nil
-}
-
-// queueHistoryInstances drains ids, publishing each distinct instance id once. It returns the number of ids read
-// and the number whose publish failed. The channel is always drained so the history fetchers never block.
-func queueHistoryInstances(ids <-chan int64, publish func(int64) error) (count int, failed int) {
-	seen := make(map[int64]struct{})
-	for id := range ids {
-		count++
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		seen[id] = struct{}{}
-		if err := publish(id); err != nil {
-			failed++
-		}
-	}
-	return count, failed
+	return true, nil
 }

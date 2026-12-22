@@ -24,6 +24,9 @@ const (
 
 	// Players with at least this many full clears (player.fresh_clears) are queued before everyone else.
 	topFullClears = 20
+
+	// Players seen within this time are queued before everyone else: they are the likeliest to look themselves up.
+	recentlyActive = "30 days"
 )
 
 var (
@@ -31,7 +34,8 @@ var (
 	onlyIfBelow = flag.Int("only-if-below", 0, "skip the scan unless the activity_history_crawl queue holds fewer than this many messages (0 = always scan)")
 )
 
-// Players due for a history crawl, most valuable first: players with at least topFullClears full clears, then
+// Players due for a history crawl, most valuable first: players seen lately, then players with at least
+// topFullClears full clears, then
 // anyone with a verified notable dungeon completion (a
 // fresh full clear, a Master or in-window Contest clear, or a lowman of at most 2 players that was not a
 // checkpoint run; fresh IS NULL, pre-Haunted, still counts; blacklisted runs never count) ahead of players who
@@ -39,12 +43,13 @@ var (
 // solo checkpoint farms, the casual play this ordering is meant to put last. Candidates are the top
 // topXProfiles by search score, as before. On-demand profile lookups do not go through this scan.
 var scanQuery = fmt.Sprintf(`WITH candidates AS (
-		SELECT membership_id, _search_score, fresh_clears FROM player
+		SELECT membership_id, _search_score, fresh_clears, last_seen FROM player
 		WHERE history_last_crawled IS NULL OR history_last_crawled < NOW() - INTERVAL '%s'
 		ORDER BY _search_score DESC
 		LIMIT $1
 	), ranked AS (
-		SELECT c.membership_id, c._search_score, c.fresh_clears >= %d AS top_full_clears, EXISTS (
+		SELECT c.membership_id, c._search_score, c.fresh_clears >= %d AS top_full_clears,
+			c.last_seen > NOW() - INTERVAL '%s' AS recent, EXISTS (
 			SELECT 1
 			FROM instance_player ip
 			JOIN instance i ON i.instance_id = ip.instance_id
@@ -63,8 +68,8 @@ var scanQuery = fmt.Sprintf(`WITH candidates AS (
 		FROM candidates c
 	)
 	SELECT membership_id, notable OR top_full_clears FROM ranked
-	ORDER BY top_full_clears DESC, notable DESC, _search_score DESC
-	LIMIT $2`, lastCrawledThreshold, topFullClears, versionMaster, versionContest)
+	ORDER BY recent DESC, top_full_clears DESC, notable DESC, _search_score DESC
+	LIMIT $2`, lastCrawledThreshold, topFullClears, recentlyActive, versionMaster, versionContest)
 
 func main() {
 	logging.ParseFlags()

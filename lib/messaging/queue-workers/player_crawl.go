@@ -65,9 +65,9 @@ func PlayerCrawlPriorityTopic() processing.Topic {
 }
 
 // processPlayerCrawlPriority handles on-demand lookups: the same work as processPlayerCrawl, with every Bungie
-// request marked realtime so Zeus serves it ahead of bulk refreshes.
+// request marked as a search so Zeus serves it ahead of everything but live runs.
 func processPlayerCrawlPriority(worker processing.WorkerInterface, message amqp.Delivery) error {
-	return handlePlayerCrawl(worker, message, zeus.WithPriority(worker.Context(), zeus.PriorityRealtime), player.OnDemandMaxAge)
+	return handlePlayerCrawl(worker, message, zeus.WithPriority(worker.Context(), zeus.PrioritySearch), player.OnDemandMaxAge)
 }
 
 // processPlayerCrawl handles player crawl messages

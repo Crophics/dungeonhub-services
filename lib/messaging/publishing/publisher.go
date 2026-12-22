@@ -163,9 +163,16 @@ func PublishTextMessage(ctx context.Context, queueName string, text string) erro
 
 // PublishInt64Message publishes an int64 message to the specified queue
 func PublishInt64Message(ctx context.Context, queueName string, value int64) error {
+	return PublishInt64MessageWithPriority(ctx, queueName, value, 0)
+}
+
+// PublishInt64MessageWithPriority publishes an int64 message to a queue declared with a maximum priority. Higher
+// priorities are delivered first.
+func PublishInt64MessageWithPriority(ctx context.Context, queueName string, value int64, priority uint8) error {
 	return publishWithTracking(ctx, queueName, amqp.Publishing{
 		ContentType: "text/plain",
 		Body:        fmt.Appendf(nil, "%d", value),
+		Priority:    priority,
 		Headers: amqp.Table{
 			"x-retry-count": int32(0),
 		},

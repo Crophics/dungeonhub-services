@@ -126,12 +126,21 @@ type TopicConfig struct {
 	MinWorkersPerStep     int           // Minimum workers to add/remove per scaling action
 	ConsecutiveChecksUp   int           // Consecutive checks above threshold before scaling up
 	ConsecutiveChecksDown int           // Consecutive checks below threshold before scaling down
+	MaxPriority           int           // Declares a priority queue with this maximum (0 = plain queue; cannot change later)
 	BungieSystemDeps      []string      // Which API systems must be available for the topic to scale
 	MaxRetryCount         int           // Maximum number of retries before sending to DLQ (0 = unlimited)
 	// RetryDelay returns how long to wait before the next delivery attempt after a failure.
 	// newRetryCount is 1-based (the value written to x-retry-count when republishing).
 	// Use ExponentialRetryDelay for the standard doubling backoff from a base duration.
 	RetryDelay func(newRetryCount int) time.Duration
+}
+
+// QueueArgs returns the arguments the topic's queue is declared with.
+func (c TopicConfig) QueueArgs() amqp.Table {
+	if c.MaxPriority <= 0 {
+		return nil
+	}
+	return amqp.Table{"x-max-priority": int32(c.MaxPriority)}
 }
 
 const (
