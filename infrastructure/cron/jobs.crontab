@@ -71,3 +71,11 @@ STDERR=/var/log/raidhub/cron.err
 # Cheat Detection - Cheater detection and account maintenance, 4 times daily at 5:30 AM, 1:30 PM, 7:30 PM, 11:30 PM UTC
 # id: cheat-detection
 30 5,13,19,23 * * * cheat-detection
+
+# ============================================================================
+# Checkpoint bots
+# ============================================================================
+
+# Flag accounts that live in checkpoint lobbies (cheat_level 2: off the leaderboards, their runs untouched)
+# id: flag-checkpoint-bots
+20 4 * * * flock -n /tmp/flag-checkpoint-bots.lock -c "flag-checkpoint-bots"

@@ -63,7 +63,9 @@ func Store(tx *sql.Tx, inst *dto.Instance) (*StoreSideEffects, bool, error) {
 			return nil, false, err
 		}
 
-		if playerActivity.Player.MembershipType == nil || *playerActivity.Player.MembershipType == 0 {
+		// Lobby joiners who did not complete are stored but not refreshed: one lobby can queue hundreds of them
+		if (playerActivity.Player.MembershipType == nil || *playerActivity.Player.MembershipType == 0) &&
+			!inst.IsLobbyJoiner(playerActivity) {
 			sideEffects.PlayerCrawlRequests = append(sideEffects.PlayerCrawlRequests, playerActivity.Player.MembershipId)
 		}
 
@@ -257,9 +259,13 @@ func storeCharacterData(tx *sql.Tx, inst *dto.Instance, playerActivity dto.Insta
 	return characterRequests, nil
 }
 
-// updateTimePlayedSeconds updates the total time played for all players in the instance
+// updateTimePlayedSeconds updates the total time played (In Dungeon Time) for the players in the instance.
+// Time spent passing through a lobby without completing it is left out.
 func updateTimePlayedSeconds(tx *sql.Tx, inst *dto.Instance, activityId int) error {
 	for _, playerActivity := range inst.Players {
+		if inst.IsLobbyJoiner(playerActivity) {
+			continue
+		}
 		_, err := tx.Exec(`UPDATE player_stats 
 			SET total_time_played_seconds = total_time_played_seconds + $1 
 			WHERE membership_id = $2 AND activity_id = $3`,
