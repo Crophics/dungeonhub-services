@@ -22,6 +22,7 @@
 5 9 * * * /RaidHub/bin/run-job refresh-view individual_dungeon_leaderboard
 
 # Dungeon Contest / Day-One Leaderboard - Daily at 5:00 PM UTC
+# Also recomputes the Contest Rating score (core.player.wfr_score); the global leaderboard shows it after its next refresh
 # id: refresh-view-dungeon-contest-leaderboard
 0 17 * * * /RaidHub/bin/run-job refresh-view dungeon_contest_leaderboard
 

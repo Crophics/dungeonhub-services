@@ -40,6 +40,19 @@ func refreshView(ctx context.Context, viewName string) bool {
 	return true
 }
 
+// updateContestScores recomputes core.player.wfr_score (the Dungeon Contest / Day-One score, CLAUDE.md D4)
+// from dungeon_contest_leaderboard. The global leaderboard shows the new scores after its next refresh.
+func updateContestScores(ctx context.Context) bool {
+	start := time.Now()
+	var updated int
+	if err := postgres.DB.QueryRowContext(ctx, "SELECT leaderboard.update_dungeon_contest_scores()").Scan(&updated); err != nil {
+		logger.Error("ERROR_UPDATING_CONTEST_SCORES", err, nil)
+		return false
+	}
+	logger.Info("CONTEST_SCORES_UPDATED", map[string]any{"players_changed": updated, "duration": time.Since(start).String()})
+	return true
+}
+
 func main() {
 	logging.ParseFlags()
 
@@ -77,6 +90,9 @@ func main() {
 
 	// Step 2: Refresh the main view (normal refresh for all views)
 	if !refreshView(ctx, viewName) {
+		hasError = true
+	} else if viewName == "dungeon_contest_leaderboard" && !updateContestScores(ctx) {
+		// Step 3: the contest board feeds the Contest Rating score
 		hasError = true
 	}
 
