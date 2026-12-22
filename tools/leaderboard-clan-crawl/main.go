@@ -12,6 +12,7 @@ import (
 	"raidhub/lib/services/clan"
 	"raidhub/lib/utils/logging"
 	"raidhub/lib/web/bungie"
+	"raidhub/lib/web/zeus"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -37,7 +38,9 @@ func LeaderboardClanCrawl() {
 		"purpose":       "leaderboard_maintenance",
 	})
 
-	ctx, cancel := context.WithCancel(context.Background())
+	// Realtime lane: background www.bungie.net traffic is capped (zeus --bulk-www-rps) and the player crawl
+	// uses all of it, so on the bulk lane every request here timed out. Concurrency stays at --reqs.
+	ctx, cancel := context.WithCancel(zeus.WithPriority(context.Background(), zeus.PriorityRealtime))
 	defer cancel()
 
 	postgres.Wait()
@@ -472,7 +475,7 @@ func processClan(ctx context.Context, tx *sql.Tx, upsertClan, insertMember *sql.
 
 func fetchClanMembersPage(ctx context.Context, groupId int64, page int) ([]bungie.GroupMember, bool, error) {
 	for attempt := range 4 {
-		result, err := bungie.Client.GetMembersOfGroup(context.Background(), groupId, page)
+		result, err := bungie.Client.GetMembersOfGroup(ctx, groupId, page)
 
 		if result.BungieErrorCode == bungie.GroupNotFound {
 			return nil, false, nil
