@@ -31,6 +31,7 @@ STDERR=/var/log/raidhub/cron.err
 5 9 * * * refresh-view individual_dungeon_leaderboard
 
 # Dungeon Contest / Day-One Leaderboard - Daily at 5:00 PM UTC
+# Also recomputes the Contest Rating score (core.player.wfr_score); the global leaderboard shows it after its next refresh
 # id: refresh-view-dungeon-contest-leaderboard
 0 17 * * * refresh-view dungeon_contest_leaderboard
 

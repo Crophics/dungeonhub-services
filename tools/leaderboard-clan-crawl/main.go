@@ -112,21 +112,23 @@ func queryTopPlayers(ctx context.Context, limit int) ([]PlayerTransport, error) 
 	rows, err := postgres.DB.QueryContext(ctx, `
 		SELECT DISTINCT ON (p.membership_id) p.membership_id, p.membership_type
 		FROM (
-			SELECT membership_id 
-			FROM leaderboard.individual_global_leaderboard 
-			WHERE clears_rank <= $1 
-			   OR fresh_clears_rank <= $1 
-			   OR sherpas_rank <= $1
-			   OR total_time_played_rank <= $1
-			   OR speed_rank <= $1
-			   OR wfr_score_rank <= $1
+			-- A rank only counts for a player with a value: everyone at 0 ties on one rank, and on boards
+			-- with fewer than $1 players above 0 that rank is inside the top $1 (100,000+ players).
+			SELECT membership_id
+			FROM leaderboard.individual_global_leaderboard
+			WHERE (clears_rank <= $1 AND clears > 0)
+			   OR (fresh_clears_rank <= $1 AND fresh_clears > 0)
+			   OR (sherpas_rank <= $1 AND sherpas > 0)
+			   OR (total_time_played_rank <= $1 AND total_time_played > 0)
+			   OR (speed_rank <= $1 AND speed > 0)
+			   OR (wfr_score_rank <= $1 AND wfr_score > 0)
 			UNION
-			SELECT membership_id 
-			FROM leaderboard.individual_dungeon_leaderboard 
-			WHERE clears_rank <= $1 
-			   OR fresh_clears_rank <= $1 
-			   OR sherpas_rank <= $1
-			   OR total_time_played_rank <= $1
+			SELECT membership_id
+			FROM leaderboard.individual_dungeon_leaderboard
+			WHERE (clears_rank <= $1 AND clears > 0)
+			   OR (fresh_clears_rank <= $1 AND fresh_clears > 0)
+			   OR (sherpas_rank <= $1 AND sherpas > 0)
+			   OR (total_time_played_rank <= $1 AND total_time_played > 0)
 		) AS ids
 		JOIN core.player p ON p.membership_id = ids.membership_id
 		WHERE p.membership_type <> 0 AND p.membership_type <> 4`, limit)
