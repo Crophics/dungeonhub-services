@@ -1,6 +1,7 @@
 package queueworkers
 
 import (
+	"context"
 	"time"
 
 	"raidhub/lib/messaging/messages"
@@ -11,6 +12,7 @@ import (
 	"raidhub/lib/services/instance_storage"
 	"raidhub/lib/services/pgcr_processing"
 	"raidhub/lib/utils/logging"
+	"raidhub/lib/web/zeus"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -37,6 +39,39 @@ func PgcrCrawlTopic() processing.Topic {
 // processPgcrCrawl handles PGCR crawl messages
 // It fetches and processes PGCRs from the Bungie API, then stores them if they're raids
 func processPgcrCrawl(worker processing.WorkerInterface, message amqp.Delivery) error {
+	return handlePgcrCrawl(worker, message, worker.Context())
+}
+
+// PgcrCrawlPriorityTopic fetches the PGCRs found by priority history crawls (profiles just opened) through Zeus's
+// realtime lane, ahead of the bulk pgcr_crawl backlog.
+func PgcrCrawlPriorityTopic() processing.Topic {
+	return processing.NewTopic(processing.TopicConfig{
+		QueueName:             routing.PGCRCrawlPriority,
+		MinWorkers:            2,
+		MaxWorkers:            30,
+		DesiredWorkers:        10,
+		KeepInReady:           true,
+		PrefetchCount:         1,
+		ScaleUpThreshold:      50,
+		ScaleDownThreshold:    5,
+		ScaleUpPercent:        0.5,
+		ScaleDownPercent:      0.1,
+		MinWorkersPerStep:     2,
+		MaxWorkersPerStep:     10,
+		ConsecutiveChecksUp:   1,
+		ConsecutiveChecksDown: 3,
+		ScaleCooldown:         30 * time.Second,
+		BungieSystemDeps:      []string{"Destiny2"},
+		MaxRetryCount:         20,
+		RetryDelay:            processing.ExponentialRetryDelay(time.Second),
+	}, processPgcrCrawlPriority)
+}
+
+func processPgcrCrawlPriority(worker processing.WorkerInterface, message amqp.Delivery) error {
+	return handlePgcrCrawl(worker, message, zeus.WithPriority(worker.Context(), zeus.PriorityRealtime))
+}
+
+func handlePgcrCrawl(worker processing.WorkerInterface, message amqp.Delivery, ctx context.Context) error {
 	instanceId, err := processing.ParseInt64(worker, message.Body)
 	if err != nil {
 		return err
@@ -61,7 +96,7 @@ func processPgcrCrawl(worker processing.WorkerInterface, message amqp.Delivery) 
 	}
 
 	// Fetch and process the PGCR from Bungie API
-	result, instance, pgcr := pgcr_processing.FetchAndProcessPGCR(worker.Context(), instanceId, 0)
+	result, instance, pgcr := pgcr_processing.FetchAndProcessPGCR(ctx, instanceId, 0)
 
 	switch result {
 	case pgcr_processing.Success:

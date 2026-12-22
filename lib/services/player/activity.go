@@ -42,8 +42,29 @@ func legacyHistoryFilter(rule dungeon_catalog.LegacyRule) bungie.HistoryFilter {
 	}
 }
 
-// UpdateActivityHistory updates the activity history for a player
+// UpdateActivityHistory crawls a player's activity history for the background backfill and queues the runs it
+// finds on pgcr_crawl.
 func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
+	return updateActivityHistory(ctx, membershipId, routing.PGCRCrawl)
+}
+
+// UpdateActivityHistoryPriority crawls the history of a player whose profile was just opened and queues the runs
+// on pgcr_crawl_priority. A player not stored yet (or without a membership type) is crawled first, so a first
+// visit still gets their history. ctx should carry zeus.WithPriority so every Bungie request uses the realtime lane.
+func UpdateActivityHistoryPriority(ctx context.Context, membershipId int64) error {
+	p, err := GetPlayer(membershipId)
+	if err != nil {
+		return err
+	}
+	if p == nil || p.MembershipType == nil {
+		if _, err := Crawl(ctx, membershipId); err != nil {
+			return err
+		}
+	}
+	return updateActivityHistory(ctx, membershipId, routing.PGCRCrawlPriority)
+}
+
+func updateActivityHistory(ctx context.Context, membershipId int64, pgcrQueue string) error {
 	// Parse membership ID
 	logger.Debug("ACTIVITY_HISTORY_UPDATE_STARTED", map[string]any{
 		logging.MEMBERSHIP_ID: membershipId,
@@ -132,7 +153,7 @@ func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
 	// Queue every run for the PGCR crawl, which skips runs already stored and fetches and stores the rest, so a
 	// player's whole dungeon history (and every fireteam member's clear in it) reaches the database.
 	activityCount, failed := queueHistoryInstances(instanceIds, func(id int64) error {
-		return publishing.PublishInt64Message(ctx, routing.PGCRCrawl, id)
+		return publishing.PublishInt64Message(ctx, pgcrQueue, id)
 	})
 	if failed > 0 {
 		logger.Warn("HISTORY_INSTANCES_PUBLISH_FAILED", nil, map[string]any{
