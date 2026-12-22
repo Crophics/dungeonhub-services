@@ -8,7 +8,8 @@ import (
 // Logger is declared in database_layer.go
 
 const (
-	CheatCheckVersion = "beta-2.2.6"
+	// 3.0.0: dungeon activity bits and heuristics (raid / Pantheon layout retired).
+	CheatCheckVersion = "beta-3.0.0"
 	Threshold         = 0.05
 	PlayerThreshold   = 0.02
 )
@@ -84,47 +85,11 @@ func CheckForCheats(instanceId int64) (*Instance, ResultTuple, []ResultTuple, bo
 }
 
 func getActivityHeuristic(instance *Instance) *ActivityHeuristic {
-	switch instance.Activity {
-	case 1:
-		return &LeviathanHeuristic
-	case 2:
-		return &EaterOfWorldsHeuristic
-	case 3:
-		return &SpireOfStarsHeuristic
-	case 4:
-		return &LastWishHeuristic
-	case 5:
-		return &ScourgeOfThePastHeuristic
-	case 6:
-		return &CrownOfSorrowHeuristic
-	case 7:
-		return &GardenOfSalvationHeuristic
-	case 8:
-		return &DeepStoneCryptHeuristic
-	case 9:
-		return &VaultOfGlassHeuristic
-	case 10:
-		return &VowOfTheDiscipleHeuristic
-	case 11:
-		return &KingsFallHeuristic
-	case 12:
-		return &RootOfNightmaresHeuristic
-	case 13:
-		return &CrotasEndHeuristic
-	case 101:
-		return &PantheonHeuristic
-	case 14:
-		return &SalvationsEdgeHeuristic
-	case 15:
-		return &DesertPerpetualHeuristic
-	case 16:
-		return &EpicDesertPerpetualHeuristic
-	case 102:
-		return &Pantheon2Heuristic
-	default:
-		return &ActivityHeuristic{
-			RaidName:       "Unknown Raid",
-			CheckpointName: "Unknown Checkpoint",
-		}
+	if h, ok := dungeonHeuristics[instance.Activity]; ok {
+		return &h
+	}
+	return &ActivityHeuristic{
+		ActivityName:   "Unknown Dungeon",
+		CheckpointName: "Unknown Checkpoint",
 	}
 }

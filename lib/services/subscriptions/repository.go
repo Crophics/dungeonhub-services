@@ -300,13 +300,13 @@ func mapKeysSorted(m map[int64]struct{}) []int64 {
 	return keys
 }
 
-// ActivityRaidMeta is display metadata for a raid / activity hash.
+// ActivityRaidMeta is display metadata for a dungeon activity hash.
 type ActivityRaidMeta struct {
 	ActivityName string
 	VersionName  string
-	PathSegment  string // definitions.activity_definition.splash_path — cdn.raidhub.io/content/splash/{slug}/…
-	VersionPath  string // definitions.version_definition.path — pantheon boss splash slug when on CDN
-	IsRaid       bool
+	PathSegment  string // definitions.activity_definition.splash_path — splash CDN slug (CDN_SPLASH_BASE_URL/{slug}/…)
+	VersionPath  string // definitions.version_definition.path
+	IsDungeon    bool
 }
 
 func loadActivityRaidMeta(ctx context.Context, activityHash uint32) (*ActivityRaidMeta, error) {
@@ -336,13 +336,13 @@ func loadActivityRaidMeta(ctx context.Context, activityHash uint32) (*ActivityRa
 
 	var meta ActivityRaidMeta
 	err := postgres.DB.QueryRowContext(ctx, `
-		SELECT ad.name, vd.name, ad.splash_path, ad.is_raid, vd.path
+		SELECT ad.name, vd.name, ad.splash_path, ad.is_dungeon, vd.path
 		FROM definitions.activity_version av
 		JOIN definitions.activity_definition ad ON ad.id = av.activity_id
 		JOIN definitions.version_definition vd ON vd.id = av.version_id
 		WHERE av.hash = $1`,
 		int64(activityHash),
-	).Scan(&meta.ActivityName, &meta.VersionName, &meta.PathSegment, &meta.IsRaid, &meta.VersionPath)
+	).Scan(&meta.ActivityName, &meta.VersionName, &meta.PathSegment, &meta.IsDungeon, &meta.VersionPath)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			activityRaidMetaCache[activityHash] = activityRaidMetaCacheEntry{noRows: true}

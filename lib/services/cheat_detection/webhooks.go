@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"raidhub/lib/env"
+	"raidhub/lib/utils/branding"
 	"raidhub/lib/utils/cdn"
 	"raidhub/lib/utils/logging"
 	"raidhub/lib/web/bungie"
@@ -31,7 +32,7 @@ func getRedColor(probability float64) int {
 func SendFlaggedInstanceWebhook(instance *Instance, result ResultTuple, playerResults []ResultTuple, isSolo bool) {
 	ctx := context.Background()
 
-	url := fmt.Sprintf("https://raidhub.io/pgcr/%d", instance.InstanceId)
+	url := branding.PGCRURL(instance.InstanceId)
 	description := fmt.Sprintf("%d", instance.InstanceId)
 
 	webhook := discord.Webhook{
@@ -50,9 +51,7 @@ func SendFlaggedInstanceWebhook(instance *Instance, result ResultTuple, playerRe
 					Value: result.Explanation,
 				},
 			},
-			Thumbnail: &discord.Thumbnail{
-				URL: cdn.ActivitySplashThumbnailURL(instance.IsRaid, instance.RaidPath, instance.VersionPath),
-			},
+			Thumbnail: discord.NewThumbnail(cdn.SplashThumbnailURL(instance.ActivityPath)),
 			Timestamp: time.Now().Format(time.RFC3339),
 			Footer: discord.Footer{
 				Text:    fmt.Sprintf("Cheat Check %s", CheatCheckVersion),
@@ -87,7 +86,7 @@ func SendFlaggedPlayerWebhooks(instance *Instance, playerResults []ResultTuple) 
 
 	webhook := discord.Webhook{}
 	for _, playerResult := range playerResults {
-		url := fmt.Sprintf("https://raidhub.io/pgcr/%d?player=%d", instance.InstanceId, playerResult.MembershipId)
+		url := fmt.Sprintf("%s?player=%d", branding.PGCRURL(instance.InstanceId), playerResult.MembershipId)
 		description := fmt.Sprintf("%d", instance.InstanceId)
 
 		if playerResult.Probability > Threshold {
@@ -106,9 +105,7 @@ func SendFlaggedPlayerWebhooks(instance *Instance, playerResults []ResultTuple) 
 						Value: playerResult.Explanation,
 					},
 				},
-				Thumbnail: &discord.Thumbnail{
-					URL: cdn.ActivitySplashThumbnailURL(instance.IsRaid, instance.RaidPath, instance.VersionPath),
-				},
+				Thumbnail: discord.NewThumbnail(cdn.SplashThumbnailURL(instance.ActivityPath)),
 				Timestamp: time.Now().Format(time.RFC3339),
 				Footer: discord.Footer{
 					Text:    fmt.Sprintf("Cheat Check %s", CheatCheckVersion),
@@ -138,7 +135,7 @@ func (flag PlayerInstanceFlagStats) SendBlacklistedPlayerWebhook(profile *bungie
 		})
 	}
 
-	url := fmt.Sprintf("https://raidhub.io/profile/%d", flag.MembershipId)
+	url := branding.ProfileURL(flag.MembershipId)
 	description := fmt.Sprintf("%d", flag.MembershipId)
 
 	webhook := discord.Webhook{

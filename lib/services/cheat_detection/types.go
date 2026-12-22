@@ -2,42 +2,46 @@ package cheat_detection
 
 import "time"
 
+// Cheat-check reason bits, persisted in flagging.*.cheat_check_bitmask and mirrored by the API's InstanceStanding.
+// Bits 1-32 identify the activity: bit n = definitions.activity_definition.id n (the 11 dungeons, then unused slots).
+// Bits 33-45 are reserved (they held RaidHub's Pantheon bits). Flags from RestrictedPGCR (bit 46) on keep their
+// RaidHub positions. Changing this layout requires bumping CheatCheckVersion.
 const (
 	Manual uint64 = 1 << iota
-	Leviathan
-	EaterOfWorlds
-	SpireOfStars
-	LastWish
-	ScourgeOfThePast
-	CrownOfSorrow
-	GardenOfSalvation
-	DeepStoneCrypt
-	VaultOfGlass
-	VowOfTheDisciple
-	KingsFall
-	RootOfNightmares
-	CrotasEnd
-	SalvationsEdge
-	DesertPerpetual
-	EpicDesertPerpetual
-	Raid17
-	Raid18
-	Raid19
-	Raid20
-	Raid21
-	Raid22
-	Raid23
-	Raid24
-	Raid25
-	Raid26
-	Raid27
-	Raid28
-	Raid29
-	Raid30
-	Raid31
-	Raid32
-	Pantheon
-	Pantheon2
+	ShatteredThrone
+	PitOfHeresy
+	Prophecy
+	GraspOfAvarice
+	Duality
+	SpireOfTheWatcher
+	GhostsOfTheDeep
+	WarlordsRuin
+	VespersHost
+	SunderedDoctrine
+	Equilibrium
+	Dungeon12
+	Dungeon13
+	Dungeon14
+	Dungeon15
+	Dungeon16
+	Dungeon17
+	Dungeon18
+	Dungeon19
+	Dungeon20
+	Dungeon21
+	Dungeon22
+	Dungeon23
+	Dungeon24
+	Dungeon25
+	Dungeon26
+	Dungeon27
+	Dungeon28
+	Dungeon29
+	Dungeon30
+	Dungeon31
+	Dungeon32
+	Bit33
+	Bit34
 	Bit35
 	Bit36
 	Bit37
@@ -79,9 +83,9 @@ type Instance struct {
 	InstanceId       int64     `json:"instanceId"`
 	Activity         int       `json:"activity"`
 	Version          int       `json:"version"`
-	RaidPath         string    `json:"raidPath"`
+	ActivityPath     string    `json:"activityPath"`
 	VersionPath      string    `json:"versionPath"`
-	IsRaid           bool      `json:"isRaid"`
+	IsDungeon        bool      `json:"isDungeon"`
 	Completed        bool      `json:"completed"`
 	Flawless         *bool     `json:"flawless"`
 	Fresh            *bool     `json:"fresh"`

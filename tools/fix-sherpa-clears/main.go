@@ -121,10 +121,10 @@ func FixSherpaClears(ctx context.Context, statsOnly bool) error {
 		defer wg.Done()
 		start := time.Now()
 		_, err := tx.ExecContext(ctx, `
-            WITH active_raid_count AS (
+            WITH active_dungeon_count AS (
                 SELECT COUNT(*)::int AS expected
                 FROM definitions.activity_definition
-                WHERE is_raid = true AND is_sunset = false
+                WHERE is_dungeon AND NOT is_sunset
             ),
             g_stats AS (
                 SELECT
@@ -134,12 +134,12 @@ func FixSherpaClears(ctx context.Context, statsOnly bool) error {
                     SUM(psc.sherpa_count)::int AS sherpas,
                     SUM(psc.total_time_played)::int AS total_time_played_seconds,
                     SUM(fast.duration)::int AS speed_total_duration,
-                    COUNT(fast.instance_id) = (SELECT expected FROM active_raid_count) AS is_duration_valid
+                    COUNT(fast.instance_id) = (SELECT expected FROM active_dungeon_count) AS is_duration_valid
                 FROM cache.p_stats_cache psc
                 JOIN definitions.activity_definition ad ON psc.activity_id = ad.id
                 LEFT JOIN core.instance fast
                     ON psc.fastest_instance_id = fast.instance_id
-                   AND ad.is_raid
+                   AND ad.is_dungeon
                    AND NOT ad.is_sunset
                 GROUP BY psc.membership_id
             )

@@ -64,7 +64,7 @@ func main() {
 	switch viewName {
 	case "individual_global_leaderboard":
 		cacheViews = []string{"_global_leaderboard_cache"}
-	case "individual_raid_leaderboard":
+	case "individual_dungeon_leaderboard":
 		cacheViews = []string{"_individual_activity_leaderboard_cache"}
 	}
 

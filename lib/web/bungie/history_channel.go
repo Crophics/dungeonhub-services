@@ -20,11 +20,23 @@ type ActivityHistoryResult struct {
 	PrivacyErrorCode int // Non-zero if privacy restriction detected
 }
 
-// GetActivityHistoryInChannel fetches activity history pages and sends instance IDs to the output channel.
+// HistoryFilter decides whether a history row is sent to the output channel. nil keeps every row.
+type HistoryFilter func(activity DestinyHistoricalStatsPeriodGroup) bool
+
+// GetActivityHistoryInChannel fetches a character's activity history for one activity mode and sends the instance IDs
+// of rows accepted by keep to the output channel.
 // Returns an ActivityHistoryResult indicating if a privacy error occurred.
-func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membershipType int, membershipId int64, characterId int64, concurrentPages int, out chan int64) ActivityHistoryResult {
+func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membershipType int, membershipId int64, characterId int64, concurrentPages int, mode int, keep HistoryFilter, out chan int64) ActivityHistoryResult {
+	send := func(activities []DestinyHistoricalStatsPeriodGroup) {
+		for _, activity := range activities {
+			if keep == nil || keep(activity) {
+				out <- activity.ActivityDetails.InstanceId
+			}
+		}
+	}
+
 	// Fetch first page to check for privacy errors
-	result, err := c.GetActivityHistoryPage(ctx, membershipType, membershipId, characterId, 250, 0, ModeRaid)
+	result, err := c.GetActivityHistoryPage(ctx, membershipType, membershipId, characterId, 250, 0, mode)
 	if result.BungieErrorCode == DestinyPrivacyRestriction {
 		return ActivityHistoryResult{PrivacyErrorCode: result.BungieErrorCode}
 	} else if err != nil {
@@ -34,9 +46,7 @@ func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membersh
 	}
 
 	// Send first page activities
-	for _, activity := range result.Data.Activities {
-		out <- activity.ActivityDetails.InstanceId
-	}
+	send(result.Data.Activities)
 
 	// Fetch remaining pages concurrently
 	pageChan := make(chan int, concurrentPages)
@@ -51,7 +61,7 @@ func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membersh
 			for {
 				select {
 				case page := <-pageChan:
-					result, err := c.GetActivityHistoryPage(ctx, membershipType, membershipId, characterId, 250, page, ModeRaid)
+					result, err := c.GetActivityHistoryPage(ctx, membershipType, membershipId, characterId, 250, page, mode)
 					if err != nil {
 						logger.Warn(API_ERROR, err, map[string]any{
 							logging.OPERATION: "fetch_activity_history",
@@ -69,9 +79,7 @@ func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membersh
 					}
 
 					// Send activities to output channel
-					for _, activity := range result.Data.Activities {
-						out <- activity.ActivityDetails.InstanceId
-					}
+					send(result.Data.Activities)
 				case <-done:
 					return
 				}

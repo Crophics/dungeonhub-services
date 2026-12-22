@@ -18,9 +18,10 @@ const (
 	OtherError                   = 0    // Other/unknown errors (not a real Bungie code)
 )
 
+// DestinyActivityModeType values used by DungeonHub.
 const (
-	ModeRaid  = 4
-	ModeStory = 2
+	ModeStory   = 2  // The Shattered Throne reported this mode until Lightfall (see dungeon_catalog legacy rules)
+	ModeDungeon = 82 // Dungeon
 )
 
 // Bungie membership type constants

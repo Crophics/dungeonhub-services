@@ -8,7 +8,7 @@ import (
 
 const embedTitleMaxRunes = 200
 
-// RaidCompletionMainTitle is the primary embed title: the raid/activity name when known,
+// RaidCompletionMainTitle is the primary embed title: the dungeon name when known,
 // otherwise a short player-facing fallback (no product jargon).
 func RaidCompletionMainTitle(activityName string, completed bool) string {
 	s := strings.TrimSpace(activityName)
@@ -16,9 +16,9 @@ func RaidCompletionMainTitle(activityName string, completed bool) string {
 		return truncateEmbedTitle(s)
 	}
 	if completed {
-		return "Raid completed"
+		return "Dungeon completed"
 	}
-	return "Raid"
+	return "Dungeon"
 }
 
 // RaidCompletionGuardianTitle titles per-guardian thumbnail embeds: display name when known.

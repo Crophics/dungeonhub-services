@@ -26,7 +26,8 @@ import (
 const (
 	DEFAULT_INTERFACE = "enp1s0"
 	DEFAULT_V6_N      = 16
-	USER_AGENT        = "RaidHub-Zeus/1.0.0 (contact=admin@raidhub.io)"
+	// Bungie asks API clients to include contact details; add DungeonHub's here once it has a public contact address.
+	USER_AGENT = "DungeonHub-Zeus/1.0.0"
 )
 
 var (

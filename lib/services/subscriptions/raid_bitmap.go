@@ -8,19 +8,14 @@ import (
 	"raidhub/lib/database/postgres"
 )
 
-// subscriptionRaidBitForActivityID returns the raid bitmap bit for definitions.activity_definition.id.
-// Layout matches lib/services/cheat_detection raid iota (1<<n for n = activity id for raids 1–16; The Pantheon id 101 → 1<<33; Pantheon id 102 → 1<<34).
+// subscriptionRaidBitForActivityID returns the subscription bitmap bit for a dungeon
+// definitions.activity_definition.id: 1<<id for ids 1-32, the same layout as the per-activity bits in
+// lib/services/cheat_detection. subscriptions.rule.activity_raid_bitmap keeps its name (decision D5).
 func subscriptionRaidBitForActivityID(activityID int64) (uint64, bool) {
-	switch {
-	case activityID >= 1 && activityID <= 32:
+	if activityID >= 1 && activityID <= 32 {
 		return uint64(1) << uint(activityID), true
-	case activityID == 101:
-		return uint64(1) << 33, true
-	case activityID == 102:
-		return uint64(1) << 34, true
-	default:
-		return 0, false
 	}
+	return 0, false
 }
 
 var (
@@ -38,9 +33,9 @@ func loadRaidHashBits(ctx context.Context) error {
 	rows, err := postgres.DB.QueryContext(ctx, `
 		SELECT av.hash, ad.id
 		FROM definitions.activity_version av
-		INNER JOIN definitions.activity_definition ad ON ad.id = av.activity_id AND ad.is_raid = true`)
+		INNER JOIN definitions.activity_definition ad ON ad.id = av.activity_id AND ad.is_dungeon`)
 	if err != nil {
-		return fmt.Errorf("load raid activity_version hashes: %w", err)
+		return fmt.Errorf("load dungeon activity_version hashes: %w", err)
 	}
 	defer rows.Close()
 
@@ -73,7 +68,7 @@ func raidBitForActivityHash(ctx context.Context, activityHash uint32) (uint64, e
 	return raidHashToBit[activityHash], nil
 }
 
-// ruleMatchesRaidBitmap enforces activity_raid_bitmap (column is always non-null; 0 means no raid filter).
+// ruleMatchesRaidBitmap enforces activity_raid_bitmap (column is always non-null; 0 means every dungeon).
 func ruleMatchesRaidBitmap(ctx context.Context, activityHash uint32, ruleBitmap uint64) (bool, error) {
 	if ruleBitmap == 0 {
 		return true, nil

@@ -156,7 +156,7 @@ func preloadDiscordEmbedData(ctx context.Context, deliveries []messages.Subscrip
 		ep.VersionName = verName
 		ep.PathSegment = pathSeg
 		if meta != nil {
-			ep.SplashThumbnailURL = cdn.ActivitySplashThumbnailURL(meta.IsRaid, meta.PathSegment, meta.VersionPath)
+			ep.SplashThumbnailURL = cdn.SplashThumbnailURL(meta.PathSegment)
 		}
 		ep.FireteamProfiles = ftProf
 		ep.InstanceStats = statsSlice

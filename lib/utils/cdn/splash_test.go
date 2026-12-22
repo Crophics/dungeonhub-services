@@ -3,61 +3,22 @@ package cdn
 import "testing"
 
 func TestSplashThumbnailURL(t *testing.T) {
+	const base = "https://cdn.example.test/content/splash"
 	tests := []struct {
+		name string
+		base string
 		slug string
 		want string
 	}{
-		{"vow", SplashBase + "/vow/tiny.jpg"},
-		{"edp", SplashBase + "/edp/small.jpg"},
-		{"pantheon", SplashBase + "/pantheon/small.png"},
-		{"", ""},
-	}
-	for _, tt := range tests {
-		if got := SplashThumbnailURL(tt.slug); got != tt.want {
-			t.Errorf("SplashThumbnailURL(%q) = %q, want %q", tt.slug, got, tt.want)
-		}
-	}
-}
-
-func TestActivitySplashThumbnailURL(t *testing.T) {
-	tests := []struct {
-		name     string
-		isRaid   bool
-		activity string
-		version  string
-		want     string
-	}{
-		{
-			name:     "raid default",
-			isRaid:   true,
-			activity: "vow",
-			want:     SplashBase + "/vow/tiny.jpg",
-		},
-		{
-			name:     "edp epic",
-			isRaid:   true,
-			activity: "edp",
-			want:     SplashBase + "/edp/small.jpg",
-		},
-		{
-			name:     "pantheon boss",
-			isRaid:   false,
-			activity: "pantheon",
-			version:  "morgeth-surpassing",
-			want:     SplashBase + "/morgeth-surpassing/tiny.jpg",
-		},
-		{
-			name:     "pantheon generic",
-			isRaid:   false,
-			activity: "pantheon",
-			want:     SplashBase + "/pantheon/small.png",
-		},
+		{"dungeon slug", base, "vespershost", base + "/vespershost/tiny.jpg"},
+		{"trailing and leading slashes", base + "/", "/duality/", base + "/duality/tiny.jpg"},
+		{"empty slug", base, "", ""},
+		{"no CDN configured", "", "prophecy", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ActivitySplashThumbnailURL(tt.isRaid, tt.activity, tt.version)
-			if got != tt.want {
-				t.Errorf("got %q, want %q", got, tt.want)
+			if got := splashThumbnailURL(tt.base, tt.slug); got != tt.want {
+				t.Errorf("splashThumbnailURL(%q, %q) = %q, want %q", tt.base, tt.slug, got, tt.want)
 			}
 		})
 	}

@@ -1,0 +1,2534 @@
+{
+  "_meta": {
+    "description": "DungeonHub dungeon definitions. Every activity_version hash below was taken from the Bungie manifest and confirmed against real PGCRs. Regenerate with seeds/scripts (see README.md) rather than hand-editing hashes (CLAUDE.md).",
+    "manifestVersion": "245114.26.10.13.2000-1-bnet.66137",
+    "manifestActivityDefinitionPath": "/common/destiny2_content/json/en/DestinyActivityDefinition-e677f6ea-2a1e-48d4-a8c8-700a39a62585.json",
+    "generatedAt": "2026-12-21T23:16:16.363Z",
+    "method": [
+      "Candidates: DestinyActivityDefinition where directActivityModeType == 82, activityModeTypes contains 82, or activityTypeHash == 608898761 (Dungeon). Mode-only filtering misses Vesper's Host, Sundered Doctrine and the Explorer/Eternity/Ultimatum variants, whose manifest entries carry no mode fields.",
+      "Real usage: GetActivityHistory(mode=82) for the crawled players; 32206 history rows over 38 distinct referenceIds.",
+      "Verification: 74 GetPostGameCarnageReport responses. Every mapped hash has PGCRs with mode == 82, modes containing 82, and referenceId == hash; directorActivityHash == referenceId in every PGCR and history row.",
+      "Version: Contest = manifest 'Contest Mode' modifier. Master = 'Master Modifiers' (or 'Match Game' + 'Champion Foes' pre-2023). Standard = no difficulty modifiers. Explorer / Eternity / Ultimatum = the Rite of the Nine tier named in the manifest (Explorer includes the matchmade variant).",
+      "release_date: launch reset (17:00 UTC) on the day of the earliest observed run. contest_end: release_date + 48h, only for dungeons with a Contest Mode hash."
+    ],
+    "rules": [
+      "Ingest a PGCR when its resolved hash is listed in activity_version and activityDetails.mode == 82, or when the row's legacy_mode matches activityDetails.mode and the run started before legacy_mode_before.",
+      "The Shattered Throne (2032534090) reported mode 2 (Story) until 2023-02-20T22:39:58Z: 1840 such runs in the sampled histories (first 2018-09-25T19:38:17Z). Its legacy_mode is 2, accepted before 2023-02-21T00:00:00Z.",
+      "Explorer (64), Eternity (65) and Ultimatum (66) are Rite of the Nine tiers. They share the parent dungeon's activity_id, so they count toward that dungeon's clears, but they are separate versions, never Standard, Master or Contest."
+    ],
+    "notes": [
+      "Sundered Doctrine's Contest hash 247869137 was also used on 2025-02-22/23, after contest_end. Contest tagging must require date_started < contest_end, not the version alone.",
+      "release_date_override is unset, so team first-clear times for later versions are measured from the dungeon's launch.",
+      "splash_path reuses path for a splash CDN (CDN_SPLASH_BASE_URL). pgcr_image is the manifest pgcrImage of the launch hash, used as the splash art when no CDN is configured."
+    ],
+    "excludedNotDungeons": [
+      {
+        "hash": 156253568,
+        "name": "Crota's End: Legend",
+        "maxParty": 6,
+        "reason": "manifest marks directActivityModeType 82 but activityTypeHash is Raid (2043403989) and maxParty 6; this is the Crota's End raid"
+      },
+      {
+        "hash": 4179289725,
+        "name": "Crota's End: Normal",
+        "maxParty": 6,
+        "reason": "manifest marks directActivityModeType 82 but activityTypeHash is Raid (2043403989) and maxParty 6; this is the Crota's End raid"
+      }
+    ],
+    "excludedManifestOnlyNoPgcr": [
+      {
+        "hash": 785700673,
+        "name": "Pit of Heresy: Master",
+        "maxParty": 3
+      },
+      {
+        "hash": 785700678,
+        "name": "Pit of Heresy: Expert",
+        "maxParty": 3
+      },
+      {
+        "hash": 2456831967,
+        "name": "(unnamed)",
+        "maxParty": 3
+      },
+      {
+        "hash": 2559374368,
+        "name": "Pit of Heresy: Legend",
+        "maxParty": 3
+      },
+      {
+        "hash": 2559374374,
+        "name": "Pit of Heresy: Master",
+        "maxParty": 3
+      },
+      {
+        "hash": 2559374375,
+        "name": "Pit of Heresy: Master",
+        "maxParty": 3
+      },
+      {
+        "hash": 3300456977,
+        "name": "(unnamed)",
+        "maxParty": 6
+      },
+      {
+        "hash": 3492566689,
+        "name": "Vesper's Host",
+        "maxParty": 3
+      },
+      {
+        "hash": 3754684147,
+        "name": "(unnamed)",
+        "maxParty": 3
+      }
+    ]
+  },
+  "steps": [
+    {
+      "step": 1,
+      "tables": {
+        "version_definition": [
+          {
+            "id": 1,
+            "name": "Standard",
+            "associated_activity_id": null,
+            "path": "normal",
+            "is_challenge_mode": false
+          },
+          {
+            "id": 4,
+            "name": "Master",
+            "associated_activity_id": null,
+            "path": "master",
+            "is_challenge_mode": false
+          },
+          {
+            "id": 32,
+            "name": "Contest",
+            "associated_activity_id": null,
+            "path": "contest",
+            "is_challenge_mode": false
+          },
+          {
+            "id": 64,
+            "name": "Explorer",
+            "associated_activity_id": null,
+            "path": "explorer",
+            "is_challenge_mode": false
+          },
+          {
+            "id": 65,
+            "name": "Eternity",
+            "associated_activity_id": null,
+            "path": "eternity",
+            "is_challenge_mode": false
+          },
+          {
+            "id": 66,
+            "name": "Ultimatum",
+            "associated_activity_id": null,
+            "path": "ultimatum",
+            "is_challenge_mode": false
+          }
+        ],
+        "activity_definition": [
+          {
+            "id": 1,
+            "name": "The Shattered Throne",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "shatteredthrone",
+            "release_date": "2018-09-25T17:00:00Z",
+            "contest_end": null,
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "shatteredthrone",
+            "pgcr_image": "/img/destiny_content/pgcr/mission_labyrinth.jpg"
+          },
+          {
+            "id": 2,
+            "name": "Pit of Heresy",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "pitofheresy",
+            "release_date": "2019-10-29T17:00:00Z",
+            "contest_end": null,
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "pitofheresy",
+            "pgcr_image": "/img/destiny_content/pgcr/dungeon_pit_of_heresy.jpg"
+          },
+          {
+            "id": 3,
+            "name": "Prophecy",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "prophecy",
+            "release_date": "2020-06-09T17:00:00Z",
+            "contest_end": null,
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "prophecy",
+            "pgcr_image": "/img/destiny_content/pgcr/dungeon_prophecy.jpg"
+          },
+          {
+            "id": 4,
+            "name": "Grasp of Avarice",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "graspofavarice",
+            "release_date": "2021-12-07T17:00:00Z",
+            "contest_end": null,
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "graspofavarice",
+            "pgcr_image": "/img/destiny_content/pgcr/30th-anniversary-grasp-of-avarice.jpg"
+          },
+          {
+            "id": 5,
+            "name": "Duality",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "duality",
+            "release_date": "2022-05-27T17:00:00Z",
+            "contest_end": null,
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "duality",
+            "pgcr_image": "/img/destiny_content/pgcr/dungeon_duality.jpg"
+          },
+          {
+            "id": 6,
+            "name": "Spire of the Watcher",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "spireofthewatcher",
+            "release_date": "2022-12-09T17:00:00Z",
+            "contest_end": null,
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "spireofthewatcher",
+            "pgcr_image": "/img/destiny_content/pgcr/dungeon_spire_of_the_watcher.jpg"
+          },
+          {
+            "id": 7,
+            "name": "Ghosts of the Deep",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "ghostsofthedeep",
+            "release_date": "2023-05-26T17:00:00Z",
+            "contest_end": null,
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "ghostsofthedeep",
+            "pgcr_image": "/img/destiny_content/pgcr/dungeon_ghosts_of_the_deep.jpg"
+          },
+          {
+            "id": 8,
+            "name": "Warlord's Ruin",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "warlordsruin",
+            "release_date": "2023-12-01T17:00:00Z",
+            "contest_end": null,
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "warlordsruin",
+            "pgcr_image": "/img/destiny_content/pgcr/dungeon_ridgeline.jpg"
+          },
+          {
+            "id": 9,
+            "name": "Vesper's Host",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "vespershost",
+            "release_date": "2024-10-11T17:00:00Z",
+            "contest_end": "2024-10-13T17:00:00Z",
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "vespershost",
+            "pgcr_image": "/img/destiny_content/pgcr/vespers_host.jpg"
+          },
+          {
+            "id": 10,
+            "name": "Sundered Doctrine",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "sundereddoctrine",
+            "release_date": "2025-02-07T17:00:00Z",
+            "contest_end": "2025-02-09T17:00:00Z",
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "sundereddoctrine",
+            "pgcr_image": "/img/destiny_content/pgcr/dungeon_delver.jpg"
+          },
+          {
+            "id": 11,
+            "name": "Equilibrium",
+            "is_sunset": false,
+            "is_raid": false,
+            "is_dungeon": true,
+            "path": "equilibrium",
+            "release_date": "2025-12-13T17:00:00Z",
+            "contest_end": "2025-12-15T17:00:00Z",
+            "week_one_end": null,
+            "milestone_hash": null,
+            "splash_path": "equilibrium",
+            "pgcr_image": "/img/destiny_content/pgcr/dungeon_equilibrium.jpg"
+          }
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "tables": {
+        "activity_version": [
+          {
+            "hash": 2032534090,
+            "activity_id": 1,
+            "version_id": 1,
+            "is_world_first": true,
+            "legacy_mode": 2,
+            "legacy_mode_before": "2023-02-21T00:00:00Z"
+          },
+          {
+            "hash": 1375089621,
+            "activity_id": 2,
+            "version_id": 1,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 2582501063,
+            "activity_id": 2,
+            "version_id": 1,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1077850348,
+            "activity_id": 3,
+            "version_id": 1,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 4148187374,
+            "activity_id": 3,
+            "version_id": 1,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1788465402,
+            "activity_id": 3,
+            "version_id": 64,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 3637651331,
+            "activity_id": 3,
+            "version_id": 64,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 715153594,
+            "activity_id": 3,
+            "version_id": 65,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 3193125350,
+            "activity_id": 3,
+            "version_id": 66,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 4078656646,
+            "activity_id": 4,
+            "version_id": 1,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1112917203,
+            "activity_id": 4,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 3774021532,
+            "activity_id": 4,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 2823159265,
+            "activity_id": 5,
+            "version_id": 1,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1668217731,
+            "activity_id": 5,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 3012587626,
+            "activity_id": 5,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1262462921,
+            "activity_id": 6,
+            "version_id": 1,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1801496203,
+            "activity_id": 6,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 2296818662,
+            "activity_id": 6,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 943878085,
+            "activity_id": 6,
+            "version_id": 64,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1225969316,
+            "activity_id": 6,
+            "version_id": 64,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 4046934917,
+            "activity_id": 6,
+            "version_id": 65,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 3339002067,
+            "activity_id": 6,
+            "version_id": 66,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 313828469,
+            "activity_id": 7,
+            "version_id": 1,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 2716998124,
+            "activity_id": 7,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1094262727,
+            "activity_id": 7,
+            "version_id": 64,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 4190119662,
+            "activity_id": 7,
+            "version_id": 64,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 2961030534,
+            "activity_id": 7,
+            "version_id": 65,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 124340010,
+            "activity_id": 7,
+            "version_id": 66,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 2004855007,
+            "activity_id": 8,
+            "version_id": 1,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 2534833093,
+            "activity_id": 8,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 300092127,
+            "activity_id": 9,
+            "version_id": 1,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 4293676253,
+            "activity_id": 9,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1915770060,
+            "activity_id": 9,
+            "version_id": 32,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 3834447244,
+            "activity_id": 10,
+            "version_id": 1,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 3521648250,
+            "activity_id": 10,
+            "version_id": 4,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 247869137,
+            "activity_id": 10,
+            "version_id": 32,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 2727361621,
+            "activity_id": 11,
+            "version_id": 1,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 1754635208,
+            "activity_id": 11,
+            "version_id": 32,
+            "is_world_first": true,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          }
+        ]
+      }
+    }
+  ],
+  "verification": {
+    "124340010": {
+      "manifestName": "Ghosts of the Deep: Ultimatum",
+      "dungeon": "Ghosts of the Deep",
+      "version": "Ultimatum",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 107,
+        "firstSeen": "2025-03-11T19:40:26Z",
+        "lastSeen": "2025-07-12T22:30:28Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16164813410",
+          "period": "2025-05-22T22:32:00Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 124340010,
+          "directorActivityHash": 124340010,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "15977059320",
+          "period": "2025-03-11T19:50:54Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 124340010,
+          "directorActivityHash": 124340010,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "247869137": {
+      "manifestName": "Sundered Doctrine",
+      "dungeon": "Sundered Doctrine",
+      "version": "Contest",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Contest Mode"
+        ]
+      },
+      "history": {
+        "runs": 102,
+        "firstSeen": "2025-02-07T17:00:47Z",
+        "lastSeen": "2025-02-23T16:54:35Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "15932601064",
+          "period": "2025-02-22T18:08:58Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 247869137,
+          "directorActivityHash": 247869137,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "15875282891",
+          "period": "2025-02-07T17:59:06Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 247869137,
+          "directorActivityHash": 247869137,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "300092127": {
+      "manifestName": "Vesper's Host: Normal",
+      "dungeon": "Vesper's Host",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 3524,
+        "firstSeen": "2024-10-11T23:20:16Z",
+        "lastSeen": "2026-12-18T17:52:51Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17199672961",
+          "period": "2026-09-28T22:49:38Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 300092127,
+          "directorActivityHash": 300092127,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17199474719",
+          "period": "2026-09-28T20:37:30Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 300092127,
+          "directorActivityHash": 300092127,
+          "distinctPlayers": 2,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "313828469": {
+      "manifestName": "Ghosts of the Deep: Standard",
+      "dungeon": "Ghosts of the Deep",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 1644,
+        "firstSeen": "2023-05-26T17:00:35Z",
+        "lastSeen": "2026-12-11T18:35:09Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17149987919",
+          "period": "2026-08-23T16:03:55Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 313828469,
+          "directorActivityHash": 313828469,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17065203405",
+          "period": "2026-07-18T18:01:59Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 313828469,
+          "directorActivityHash": 313828469,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "715153594": {
+      "manifestName": "Prophecy: Eternity",
+      "dungeon": "Prophecy",
+      "version": "Eternity",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 58,
+        "firstSeen": "2025-03-11T19:58:45Z",
+        "lastSeen": "2025-07-15T11:27:14Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16250953344",
+          "period": "2025-07-01T21:34:27Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 715153594,
+          "directorActivityHash": 715153594,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16196433295",
+          "period": "2025-06-05T22:41:58Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 715153594,
+          "directorActivityHash": 715153594,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "943878085": {
+      "manifestName": "Spire of the Watcher: Explorer (Matchmade)",
+      "dungeon": "Spire of the Watcher",
+      "version": "Explorer",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 19,
+        "firstSeen": "2025-05-06T17:12:31Z",
+        "lastSeen": "2025-06-29T06:07:26Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16238244418",
+          "period": "2025-06-25T15:11:01Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 943878085,
+          "directorActivityHash": 943878085,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16121902833",
+          "period": "2025-05-06T23:15:35Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 943878085,
+          "directorActivityHash": 943878085,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "1077850348": {
+      "manifestName": "Prophecy",
+      "dungeon": "Prophecy",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 4243,
+        "firstSeen": "2020-12-09T00:38:45Z",
+        "lastSeen": "2026-12-18T18:06:40Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17270407175",
+          "period": "2026-11-08T13:52:06Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1077850348,
+          "directorActivityHash": 1077850348,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17270392709",
+          "period": "2026-11-08T13:40:43Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1077850348,
+          "directorActivityHash": 1077850348,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "1094262727": {
+      "manifestName": "Ghosts of the Deep: Explorer",
+      "dungeon": "Ghosts of the Deep",
+      "version": "Explorer",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 71,
+        "firstSeen": "2025-05-20T20:19:03Z",
+        "lastSeen": "2025-07-13T16:00:25Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16251208311",
+          "period": "2025-07-01T23:26:44Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1094262727,
+          "directorActivityHash": 1094262727,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16161305992",
+          "period": "2025-05-21T11:12:20Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1094262727,
+          "directorActivityHash": 1094262727,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "1112917203": {
+      "manifestName": "Grasp of Avarice: Master",
+      "dungeon": "Grasp of Avarice",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Master Modifiers",
+          "Champion Foes"
+        ]
+      },
+      "history": {
+        "runs": 194,
+        "firstSeen": "2023-04-12T22:06:26Z",
+        "lastSeen": "2026-12-21T20:53:26Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17192256166",
+          "period": "2026-09-24T21:28:16Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1112917203,
+          "directorActivityHash": 1112917203,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "13233237823",
+          "period": "2023-05-17T01:56:51Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1112917203,
+          "directorActivityHash": 1112917203,
+          "distinctPlayers": 4,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "1225969316": {
+      "manifestName": "Spire of the Watcher: Explorer",
+      "dungeon": "Spire of the Watcher",
+      "version": "Explorer",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 78,
+        "firstSeen": "2025-03-11T19:46:51Z",
+        "lastSeen": "2025-07-14T21:28:08Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16251153068",
+          "period": "2025-07-01T23:08:29Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1225969316,
+          "directorActivityHash": 1225969316,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16227392613",
+          "period": "2025-06-20T02:48:39Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1225969316,
+          "directorActivityHash": 1225969316,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "1262462921": {
+      "manifestName": "Spire of the Watcher: Standard",
+      "dungeon": "Spire of the Watcher",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 2034,
+        "firstSeen": "2022-12-09T17:03:18Z",
+        "lastSeen": "2026-12-08T00:24:20Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17176841877",
+          "period": "2026-09-12T13:24:25Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1262462921,
+          "directorActivityHash": 1262462921,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17162310353",
+          "period": "2026-09-01T10:56:53Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1262462921,
+          "directorActivityHash": 1262462921,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "1375089621": {
+      "manifestName": "Pit of Heresy: Normal",
+      "dungeon": "Pit of Heresy",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 525,
+        "firstSeen": "2019-10-30T00:28:45Z",
+        "lastSeen": "2020-10-27T21:13:06Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "6820106867",
+          "period": "2020-08-25T01:03:25Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1375089621,
+          "directorActivityHash": 1375089621,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "6684272646",
+          "period": "2020-07-26T17:59:55Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1375089621,
+          "directorActivityHash": 1375089621,
+          "distinctPlayers": 5,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "1668217731": {
+      "manifestName": "Duality: Master",
+      "dungeon": "Duality",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Champion Foes",
+          "Match Game"
+        ]
+      },
+      "history": {
+        "runs": 242,
+        "firstSeen": "2022-05-29T20:40:18Z",
+        "lastSeen": "2023-02-14T16:44:11Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "12387454740",
+          "period": "2023-02-09T00:46:22Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1668217731,
+          "directorActivityHash": 1668217731,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "12387069615",
+          "period": "2023-02-08T23:14:15Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1668217731,
+          "directorActivityHash": 1668217731,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "1754635208": {
+      "manifestName": "Equilibrium: Contest",
+      "dungeon": "Equilibrium",
+      "version": "Contest",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Contest Mode"
+        ]
+      },
+      "history": {
+        "runs": 18,
+        "firstSeen": "2025-12-13T17:01:26Z",
+        "lastSeen": "2025-12-15T10:57:20Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16688357434",
+          "period": "2025-12-15T09:46:15Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1754635208,
+          "directorActivityHash": 1754635208,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "16684872884",
+          "period": "2025-12-13T17:04:14Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1754635208,
+          "directorActivityHash": 1754635208,
+          "distinctPlayers": 4,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "1788465402": {
+      "manifestName": "Prophecy: Explorer (Matchmade)",
+      "dungeon": "Prophecy",
+      "version": "Explorer",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 8,
+        "firstSeen": "2025-06-12T02:48:24Z",
+        "lastSeen": "2025-07-14T22:24:37Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16235988399",
+          "period": "2025-06-24T12:23:46Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1788465402,
+          "directorActivityHash": 1788465402,
+          "distinctPlayers": 7,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "1801496203": {
+      "manifestName": "Spire of the Watcher: Master",
+      "dungeon": "Spire of the Watcher",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Champion Foes",
+          "Match Game"
+        ]
+      },
+      "history": {
+        "runs": 40,
+        "firstSeen": "2022-12-16T21:59:53Z",
+        "lastSeen": "2023-02-10T18:26:49Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "12258337712",
+          "period": "2023-01-15T19:19:26Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1801496203,
+          "directorActivityHash": 1801496203,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "12076081482",
+          "period": "2022-12-17T02:45:40Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1801496203,
+          "directorActivityHash": 1801496203,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "1915770060": {
+      "manifestName": "Vesper's Host",
+      "dungeon": "Vesper's Host",
+      "version": "Contest",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Contest Mode"
+        ]
+      },
+      "history": {
+        "runs": 75,
+        "firstSeen": "2024-10-11T17:00:50Z",
+        "lastSeen": "2024-10-13T16:44:24Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "15595103710",
+          "period": "2024-10-13T02:03:06Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1915770060,
+          "directorActivityHash": 1915770060,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "15589917463",
+          "period": "2024-10-11T17:03:46Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 1915770060,
+          "directorActivityHash": 1915770060,
+          "distinctPlayers": 4,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "2004855007": {
+      "manifestName": "Warlord's Ruin: Standard",
+      "dungeon": "Warlord's Ruin",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 2616,
+        "firstSeen": "2023-12-01T17:00:32Z",
+        "lastSeen": "2026-12-21T21:34:03Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17174685722",
+          "period": "2026-09-10T19:20:08Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2004855007,
+          "directorActivityHash": 2004855007,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16996872216",
+          "period": "2026-06-30T20:22:33Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2004855007,
+          "directorActivityHash": 2004855007,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "2032534090": {
+      "manifestName": "The Shattered Throne",
+      "dungeon": "The Shattered Throne",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 5767,
+        "firstSeen": "2023-03-06T14:16:47Z",
+        "lastSeen": "2026-12-21T17:01:36Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17254176541",
+          "period": "2026-10-28T19:50:51Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2032534090,
+          "directorActivityHash": 2032534090,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17254144678",
+          "period": "2026-10-28T19:25:40Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2032534090,
+          "directorActivityHash": 2032534090,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ],
+      "legacyMode": {
+        "mode": 2,
+        "before": "2023-02-21T00:00:00Z",
+        "historyRuns": 1840,
+        "firstSeen": "2018-09-25T19:38:17Z",
+        "lastSeen": "2023-02-20T22:39:58Z",
+        "pgcrs": [
+          {
+            "instanceId": "2479650101",
+            "period": "2018-09-25T19:38:17Z",
+            "mode": 2,
+            "modes": [
+              7,
+              2
+            ],
+            "referenceId": 2032534090,
+            "startingPhaseIndex": 2
+          },
+          {
+            "instanceId": "12460057322",
+            "period": "2023-02-20T22:39:58Z",
+            "mode": 2,
+            "modes": [
+              7,
+              2
+            ],
+            "referenceId": 2032534090,
+            "startingPhaseIndex": 0
+          }
+        ]
+      }
+    },
+    "2296818662": {
+      "manifestName": "Spire of the Watcher: Master",
+      "dungeon": "Spire of the Watcher",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Master Modifiers",
+          "Champion Foes"
+        ]
+      },
+      "history": {
+        "runs": 141,
+        "firstSeen": "2023-03-31T15:56:25Z",
+        "lastSeen": "2026-09-12T15:51:39Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17177039261",
+          "period": "2026-09-12T15:51:39Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2296818662,
+          "directorActivityHash": 2296818662,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16918449915",
+          "period": "2026-06-16T14:41:55Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2296818662,
+          "directorActivityHash": 2296818662,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "2534833093": {
+      "manifestName": "Warlord's Ruin: Master",
+      "dungeon": "Warlord's Ruin",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Master Modifiers",
+          "Champion Foes"
+        ]
+      },
+      "history": {
+        "runs": 103,
+        "firstSeen": "2023-12-01T19:57:56Z",
+        "lastSeen": "2026-08-09T23:34:41Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "14236875562",
+          "period": "2023-12-25T15:21:48Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2534833093,
+          "directorActivityHash": 2534833093,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "2582501063": {
+      "manifestName": "Pit of Heresy: Standard",
+      "dungeon": "Pit of Heresy",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 1498,
+        "firstSeen": "2020-11-15T20:07:57Z",
+        "lastSeen": "2026-12-21T17:41:15Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17228237697",
+          "period": "2026-10-13T19:40:33Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2582501063,
+          "directorActivityHash": 2582501063,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17218300201",
+          "period": "2026-10-08T23:47:14Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2582501063,
+          "directorActivityHash": 2582501063,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "2716998124": {
+      "manifestName": "Ghosts of the Deep: Master",
+      "dungeon": "Ghosts of the Deep",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Master Modifiers",
+          "Champion Foes"
+        ]
+      },
+      "history": {
+        "runs": 85,
+        "firstSeen": "2023-05-28T16:35:34Z",
+        "lastSeen": "2026-10-31T20:32:30Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17013530680",
+          "period": "2026-07-04T21:53:52Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2716998124,
+          "directorActivityHash": 2716998124,
+          "distinctPlayers": 2,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "13383667030",
+          "period": "2023-06-05T00:52:47Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2716998124,
+          "directorActivityHash": 2716998124,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "2727361621": {
+      "manifestName": "Equilibrium: Standard",
+      "dungeon": "Equilibrium",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 971,
+        "firstSeen": "2025-12-13T19:46:53Z",
+        "lastSeen": "2026-11-23T02:19:19Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17159845603",
+          "period": "2026-08-30T15:32:30Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2727361621,
+          "directorActivityHash": 2727361621,
+          "distinctPlayers": 2,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17156761001",
+          "period": "2026-08-28T14:55:03Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2727361621,
+          "directorActivityHash": 2727361621,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "2823159265": {
+      "manifestName": "Duality: Standard",
+      "dungeon": "Duality",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 2400,
+        "firstSeen": "2022-05-27T17:04:39Z",
+        "lastSeen": "2026-12-01T19:38:16Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17242783760",
+          "period": "2026-10-21T19:08:57Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2823159265,
+          "directorActivityHash": 2823159265,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17229493232",
+          "period": "2026-10-14T12:20:09Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2823159265,
+          "directorActivityHash": 2823159265,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "2961030534": {
+      "manifestName": "Ghosts of the Deep: Eternity",
+      "dungeon": "Ghosts of the Deep",
+      "version": "Eternity",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 46,
+        "firstSeen": "2025-05-20T18:13:30Z",
+        "lastSeen": "2025-07-15T11:40:13Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16161420415",
+          "period": "2025-05-21T12:34:59Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 2961030534,
+          "directorActivityHash": 2961030534,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "3012587626": {
+      "manifestName": "Duality: Master",
+      "dungeon": "Duality",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Master Modifiers",
+          "Champion Foes"
+        ]
+      },
+      "history": {
+        "runs": 215,
+        "firstSeen": "2023-03-14T20:59:08Z",
+        "lastSeen": "2026-08-15T23:09:09Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17125274082",
+          "period": "2026-08-10T00:35:26Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3012587626,
+          "directorActivityHash": 3012587626,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "13677109809",
+          "period": "2023-08-15T20:53:18Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3012587626,
+          "directorActivityHash": 3012587626,
+          "distinctPlayers": 2,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "3193125350": {
+      "manifestName": "Prophecy: Ultimatum",
+      "dungeon": "Prophecy",
+      "version": "Ultimatum",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 148,
+        "firstSeen": "2025-03-11T19:28:26Z",
+        "lastSeen": "2025-07-14T22:47:19Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16196357090",
+          "period": "2025-06-05T21:20:52Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3193125350,
+          "directorActivityHash": 3193125350,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "16191918049",
+          "period": "2025-06-03T22:33:48Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3193125350,
+          "directorActivityHash": 3193125350,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "3339002067": {
+      "manifestName": "Spire of the Watcher: Ultimatum",
+      "dungeon": "Spire of the Watcher",
+      "version": "Ultimatum",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 94,
+        "firstSeen": "2025-03-11T20:04:26Z",
+        "lastSeen": "2025-07-12T21:55:24Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16125214096",
+          "period": "2025-05-07T21:25:22Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3339002067,
+          "directorActivityHash": 3339002067,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "16122167607",
+          "period": "2025-05-06T22:22:11Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3339002067,
+          "directorActivityHash": 3339002067,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "3521648250": {
+      "manifestName": "Sundered Doctrine: Master",
+      "dungeon": "Sundered Doctrine",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Master Modifiers",
+          "Champion Foes"
+        ]
+      },
+      "history": {
+        "runs": 36,
+        "firstSeen": "2025-02-12T19:22:08Z",
+        "lastSeen": "2026-08-16T00:17:13Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "15975933790",
+          "period": "2025-03-10T23:30:26Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3521648250,
+          "directorActivityHash": 3521648250,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "15975767230",
+          "period": "2025-03-10T22:01:00Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3521648250,
+          "directorActivityHash": 3521648250,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "3637651331": {
+      "manifestName": "Prophecy: Explorer",
+      "dungeon": "Prophecy",
+      "version": "Explorer",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 59,
+        "firstSeen": "2025-03-11T19:31:37Z",
+        "lastSeen": "2025-07-15T11:25:32Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16216678833",
+          "period": "2025-06-14T22:40:44Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3637651331,
+          "directorActivityHash": 3637651331,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16195796254",
+          "period": "2025-06-05T17:40:28Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3637651331,
+          "directorActivityHash": 3637651331,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "3774021532": {
+      "manifestName": "Grasp of Avarice: Master",
+      "dungeon": "Grasp of Avarice",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Champion Foes",
+          "Match Game"
+        ]
+      },
+      "history": {
+        "runs": 75,
+        "firstSeen": "2021-12-08T18:38:53Z",
+        "lastSeen": "2023-01-01T11:19:46Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "9738730467",
+          "period": "2021-12-13T02:10:32Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3774021532,
+          "directorActivityHash": 3774021532,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "9738252145",
+          "period": "2021-12-13T00:30:19Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3774021532,
+          "directorActivityHash": 3774021532,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "3834447244": {
+      "manifestName": "Sundered Doctrine: Normal",
+      "dungeon": "Sundered Doctrine",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 1308,
+        "firstSeen": "2025-02-07T23:03:33Z",
+        "lastSeen": "2026-12-06T16:55:53Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17200737390",
+          "period": "2026-09-29T15:31:37Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3834447244,
+          "directorActivityHash": 3834447244,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "17157126892",
+          "period": "2026-08-28T20:14:25Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 3834447244,
+          "directorActivityHash": 3834447244,
+          "distinctPlayers": 1,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "4046934917": {
+      "manifestName": "Spire of the Watcher: Eternity",
+      "dungeon": "Spire of the Watcher",
+      "version": "Eternity",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 82,
+        "firstSeen": "2025-03-11T19:48:05Z",
+        "lastSeen": "2025-07-15T12:00:51Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16145345287",
+          "period": "2025-05-15T01:59:40Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4046934917,
+          "directorActivityHash": 4046934917,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16124741198",
+          "period": "2025-05-07T21:02:36Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4046934917,
+          "directorActivityHash": 4046934917,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "4078656646": {
+      "manifestName": "Grasp of Avarice: Standard",
+      "dungeon": "Grasp of Avarice",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 3231,
+        "firstSeen": "2021-12-07T18:29:18Z",
+        "lastSeen": "2026-12-20T23:08:11Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17199592534",
+          "period": "2026-09-28T21:49:01Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4078656646,
+          "directorActivityHash": 4078656646,
+          "distinctPlayers": 2,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "4148187374": {
+      "manifestName": "Prophecy",
+      "dungeon": "Prophecy",
+      "version": "Standard",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 190,
+        "firstSeen": "2020-06-10T00:17:39Z",
+        "lastSeen": "2020-11-09T01:44:23Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "6637301517",
+          "period": "2020-07-16T23:12:50Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4148187374,
+          "directorActivityHash": 4148187374,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "6608718226",
+          "period": "2020-07-11T15:39:48Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4148187374,
+          "directorActivityHash": 4148187374,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    },
+    "4190119662": {
+      "manifestName": "Ghosts of the Deep: Explorer (Matchmade)",
+      "dungeon": "Ghosts of the Deep",
+      "version": "Explorer",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": []
+      },
+      "history": {
+        "runs": 14,
+        "firstSeen": "2025-05-21T10:27:11Z",
+        "lastSeen": "2025-07-14T21:55:01Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "16163452575",
+          "period": "2025-05-22T09:26:35Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4190119662,
+          "directorActivityHash": 4190119662,
+          "distinctPlayers": 5,
+          "activityWasStartedFromBeginning": true
+        },
+        {
+          "instanceId": "16161304894",
+          "period": "2025-05-21T10:27:11Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4190119662,
+          "directorActivityHash": 4190119662,
+          "distinctPlayers": 5,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
+    "4293676253": {
+      "manifestName": "Vesper's Host: Master",
+      "dungeon": "Vesper's Host",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": null,
+        "activityModeTypes": [],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Master Modifiers",
+          "Champion Foes"
+        ]
+      },
+      "history": {
+        "runs": 145,
+        "firstSeen": "2024-10-24T17:35:17Z",
+        "lastSeen": "2026-09-28T08:52:52Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "17151936613",
+          "period": "2026-08-24T20:47:56Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4293676253,
+          "directorActivityHash": 4293676253,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": false
+        },
+        {
+          "instanceId": "16975439306",
+          "period": "2026-06-26T14:33:34Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 4293676253,
+          "directorActivityHash": 4293676253,
+          "distinctPlayers": 2,
+          "activityWasStartedFromBeginning": false
+        }
+      ]
+    }
+  }
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"raidhub/lib/dto"
+	"raidhub/lib/services/dungeon_catalog"
 	"raidhub/lib/utils/logging"
 	"raidhub/lib/web/bungie"
 	"time"
@@ -12,11 +13,18 @@ import (
 
 var logger = logging.NewLogger("PGCR_PROCESSING_SERVICE")
 
+// OnUnlistedDungeon, when set, receives instance ids of mode-82 PGCRs whose hash is not seeded yet (for example a
+// newly released dungeon) so they can be reprocessed after the seed is updated. instance_storage sets it to
+// WriteMissedLog.
+var OnUnlistedDungeon func(instanceID int64)
+
 type PGCRResult int
 
 // PGCRResult is the result of the PGCR processing
 const (
-	Success                PGCRResult = 1
+	Success PGCRResult = 1
+	// NonRaid: the PGCR is not an ingestible dungeon run (see dungeon_catalog). The name is kept from RaidHub
+	// to avoid churn across callers and metric labels (decision D5).
 	NonRaid                PGCRResult = 2
 	NotFound               PGCRResult = 3
 	SystemDisabled         PGCRResult = 4
@@ -35,8 +43,31 @@ func FetchAndProcessPGCR(ctx context.Context, instanceID int64, malformedRetryCo
 		return result, nil, nil
 	}
 
-	// Check if this is a raid activity
-	if rawPGCR.ActivityDetails.Mode != bungie.ModeRaid {
+	// Only listed dungeon hashes with an accepted mode are ingested (CLAUDE.md, "Confirmed Manifest Rules").
+	catalog, err := dungeon_catalog.Get(ctx)
+	if err != nil {
+		logger.Warn("DUNGEON_CATALOG_UNAVAILABLE", err, map[string]any{logging.INSTANCE_ID: instanceID})
+		return ExternalError, nil, nil
+	}
+	startedAt, err := time.Parse(time.RFC3339, rawPGCR.Period)
+	if err != nil {
+		logger.Warn("PGCR_PARSING_ERROR", err, map[string]any{logging.INSTANCE_ID: instanceID})
+		return BadFormat, nil, nil
+	}
+	activityHash := ResolveInstanceActivityHash(rawPGCR.ActivityDetails)
+	switch catalog.Classify(rawPGCR.ActivityDetails.Mode, activityHash, startedAt) {
+	case dungeon_catalog.Accept:
+	case dungeon_catalog.Unlisted:
+		logger.Warn("UNLISTED_DUNGEON_HASH", nil, map[string]any{
+			logging.INSTANCE_ID: instanceID,
+			"activity_hash":     activityHash,
+			"mode":              rawPGCR.ActivityDetails.Mode,
+		})
+		if OnUnlistedDungeon != nil {
+			OnUnlistedDungeon(instanceID)
+		}
+		return NonRaid, nil, rawPGCR
+	default:
 		return NonRaid, nil, rawPGCR
 	}
 
@@ -247,11 +278,11 @@ func parsePGCRToInstance(report *bungie.DestinyPostGameCarnageReport) (*dto.Inst
 		}
 	}
 
-	fresh, err := isFresh(report, deathless)
+	fresh, err := isFresh(report)
 	if err != nil {
 		return nil, false, err
 	}
-	result.Fresh = normalizeFresh(activityHash, fresh)
+	result.Fresh = fresh
 
 	if result.Completed && deathless {
 		result.Flawless = result.Fresh
@@ -309,27 +340,13 @@ func CalculateDateCompleted(startDate time.Time, entry bungie.DestinyPostGameCar
 }
 
 var (
-	beyondLightStart = time.Date(2020, time.November, 10, 9, 0, 0, 0, time.FixedZone("PST", -8*60*60)).Unix()
-	witchQueenStart  = time.Date(2022, time.February, 22, 9, 0, 0, 0, time.FixedZone("PST", -8*60*60)).Unix()
-	hauntedStart     = time.Date(2022, time.May, 24, 10, 0, 0, 0, time.FixedZone("PDT", -7*60*60)).Unix()
+	witchQueenStart = time.Date(2022, time.February, 22, 9, 0, 0, 0, time.FixedZone("PST", -8*60*60)).Unix()
+	hauntedStart    = time.Date(2022, time.May, 24, 10, 0, 0, 0, time.FixedZone("PDT", -7*60*60)).Unix()
 )
 
-// Morgeth Surpassing always reports activityWasStartedFromBeginning=false even on fresh runs.
-const morgethSurpassingHash uint32 = 2530656885
-
-var leviHashes = map[uint32]bool{
-	2693136600: true, 2693136601: true, 2693136602: true,
-	2693136603: true, 2693136604: true, 2693136605: true,
-	89727599: true, 287649202: true, 1699948563: true, 1875726950: true,
-	3916343513: true, 4039317196: true, 417231112: true, 508802457: true,
-	757116822: true, 771164842: true, 1685065161: true, 1800508819: true,
-	2449714930: true, 3446541099: true, 4206123728: true, 3912437239: true,
-	3879860661: true, 3857338478: true,
-}
-
-// ResolveInstanceActivityHash returns the activity hash to store on the instance row.
-// Pantheon featured-reprise playlists report the playlist wrapper in directorActivityHash
-// and the actual encounter in referenceId. For typical raids both fields match.
+// ResolveInstanceActivityHash returns the activity hash to store on the instance row: referenceId when present,
+// otherwise directorActivityHash. For dungeons the two fields were identical in every PGCR and history row checked
+// while building seeds/dungeons.json.
 func ResolveInstanceActivityHash(ad bungie.DestinyHistoricalStatsActivity) uint32 {
 	if ad.ReferenceId != 0 && ad.ReferenceId != ad.DirectorActivityHash {
 		return ad.ReferenceId
@@ -337,51 +354,18 @@ func ResolveInstanceActivityHash(ad bungie.DestinyHistoricalStatsActivity) uint3
 	return ad.DirectorActivityHash
 }
 
-// normalizeFresh adjusts unreliable Bungie fresh signals for specific activities.
-func normalizeFresh(activityHash uint32, fresh *bool) *bool {
-	if activityHash != morgethSurpassingHash {
-		return fresh
-	}
-	if fresh != nil && !*fresh {
-		return nil
-	}
-	return fresh
-}
-
-// isFresh checks if a DestinyPostGameCarnageReportData is considered fresh based on the period start time.
-func isFresh(pgcr *bungie.DestinyPostGameCarnageReport, deathless bool) (*bool, error) {
-	var result *bool = nil
-
+// isFresh returns whether the run started from the beginning (decision D1, CLAUDE.md).
+// From Haunted (May 2022) on, activityWasStartedFromBeginning is used as reported. Earlier runs return nil
+// (unknown): no dungeon has verified startingPhaseIndex rules, and the Witch Queen "deathless means fresh"
+// fallback is a heuristic, so pre-Haunted runs never count as fresh for Solo Flawless or speedrun boards.
+func isFresh(pgcr *bungie.DestinyPostGameCarnageReport) (*bool, error) {
 	start, err := time.Parse(time.RFC3339, pgcr.Period)
 	if err != nil {
 		logger.Warn("Error parsing 'period'", err, map[string]any{logging.INSTANCE_ID: pgcr.ActivityDetails.InstanceId})
 		return nil, err
 	}
-
-	startUnix := start.Unix()
-
-	if startUnix >= hauntedStart {
-		// Current case, working as normal, using ActivityWasStartedFromBeginning
-		result = pgcr.ActivityWasStartedFromBeginning
-	} else if startUnix < beyondLightStart {
-		// Pre beyond light, using StartingPhaseIndex
-		result = new(bool)
-		startingPhaseIndex := *pgcr.StartingPhaseIndex
-		activityHash := ResolveInstanceActivityHash(pgcr.ActivityDetails)
-		// sotp
-		if activityHash == 548750096 || activityHash == 2812525063 {
-			*result = (startingPhaseIndex <= 1)
-			// levi
-		} else if leviHashes[activityHash] {
-			*result = (startingPhaseIndex == 0 || startingPhaseIndex == 2)
-		} else {
-			*result = (startingPhaseIndex == 0)
-		}
-	} else if startUnix >= witchQueenStart && (*pgcr.ActivityWasStartedFromBeginning || deathless) {
-		// WQ: ActivityWasStartedFromBeginning erroneously false when a wipe happens
-		result = pgcr.ActivityWasStartedFromBeginning
+	if start.Unix() >= hauntedStart {
+		return pgcr.ActivityWasStartedFromBeginning, nil
 	}
-	// Beyond Light: ActivityWasStartedFromBeginning always false
-
-	return result, nil
+	return nil, nil
 }

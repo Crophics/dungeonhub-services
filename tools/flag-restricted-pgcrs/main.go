@@ -43,7 +43,7 @@ func main() {
 
 		if result == pgcr_processing.InsufficientPrivileges {
 			badApples++
-			err = cheat_detection.FlagInstanceManually(instanceId, cheatCheckVersion, cheat_detection.RestrictedPGCR|cheat_detection.DesertPerpetual, 1.0)
+			err = cheat_detection.FlagInstanceManually(instanceId, cheatCheckVersion, cheat_detection.RestrictedPGCR, 1.0) // activity unknown: restricted PGCRs cannot be fetched
 			if err != nil {
 				logger.Warn("ERROR_FLAGGING_INSTANCE", err, map[string]any{"instance_id": instanceId})
 			} else {

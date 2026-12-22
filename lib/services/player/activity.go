@@ -3,10 +3,37 @@ package player
 import (
 	"context"
 	"sync"
+	"time"
 
+	"raidhub/lib/services/dungeon_catalog"
 	"raidhub/lib/utils/logging"
 	"raidhub/lib/web/bungie"
 )
+
+type historyPass struct {
+	mode int
+	keep bungie.HistoryFilter
+}
+
+// historyPasses returns the history crawls for a player: all Dungeon-mode history, then for each legacy rule only
+// the rows of that hash reported under the legacy mode before its cutoff.
+func historyPasses(rules []dungeon_catalog.LegacyRule) []historyPass {
+	passes := []historyPass{{mode: bungie.ModeDungeon}}
+	for _, rule := range rules {
+		passes = append(passes, historyPass{mode: rule.Mode, keep: legacyHistoryFilter(rule)})
+	}
+	return passes
+}
+
+func legacyHistoryFilter(rule dungeon_catalog.LegacyRule) bungie.HistoryFilter {
+	return func(a bungie.DestinyHistoricalStatsPeriodGroup) bool {
+		if a.ActivityDetails.ReferenceId != rule.Hash || a.ActivityDetails.Mode != rule.Mode {
+			return false
+		}
+		started, err := time.Parse(time.RFC3339, a.Period)
+		return err == nil && started.Before(rule.Before)
+	}
+}
 
 // UpdateActivityHistory updates the activity history for a player
 func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
@@ -46,6 +73,17 @@ func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
 		return err
 	}
 
+	// One pass over Dungeon (mode 82) history, plus one filtered pass per legacy-mode rule
+	// (e.g. The Shattered Throne under Story mode before Lightfall).
+	catalog, err := dungeon_catalog.Get(ctx)
+	if err != nil {
+		logger.Warn("DUNGEON_CATALOG_UNAVAILABLE", err, map[string]any{
+			logging.MEMBERSHIP_ID: membershipId,
+		})
+		return err
+	}
+	passes := historyPasses(catalog.LegacyRules())
+
 	// Fetch activity history for each character concurrently
 	var wg sync.WaitGroup
 	instanceIds := make(chan int64, 100)
@@ -56,21 +94,24 @@ func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
 	for _, char := range characters {
 		go func(characterId int64) {
 			defer wg.Done()
-			// Fetch activity history for this character
-			result := bungie.Client.GetActivityHistoryInChannel(ctx, membershipType, membershipId, characterId, 5, instanceIds)
+			for _, pass := range passes {
+				result := bungie.Client.GetActivityHistoryInChannel(ctx, membershipType, membershipId, characterId, 5, pass.mode, pass.keep, instanceIds)
 
-			if result.Error != nil {
-				logger.Warn("ACTIVITY_HISTORY_FETCH_ERROR", result.Error, map[string]any{
-					logging.MEMBERSHIP_ID: membershipId,
-					logging.CHARACTER_ID:  characterId,
-				})
-			}
+				if result.Error != nil {
+					logger.Warn("ACTIVITY_HISTORY_FETCH_ERROR", result.Error, map[string]any{
+						logging.MEMBERSHIP_ID: membershipId,
+						logging.CHARACTER_ID:  characterId,
+						"mode":                pass.mode,
+					})
+				}
 
-			// Check for privacy restriction
-			if result.PrivacyErrorCode == bungie.DestinyPrivacyRestriction {
-				privacyErrorMu.Lock()
-				hasPrivacyError = true
-				privacyErrorMu.Unlock()
+				// Check for privacy restriction
+				if result.PrivacyErrorCode == bungie.DestinyPrivacyRestriction {
+					privacyErrorMu.Lock()
+					hasPrivacyError = true
+					privacyErrorMu.Unlock()
+					return
+				}
 			}
 		}(char.CharacterID)
 	}

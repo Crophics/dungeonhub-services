@@ -4,6 +4,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"testing"
 
 	"github.com/joho/godotenv"
 )
@@ -87,6 +88,11 @@ var (
 	SentryDSN   string
 	Environment string
 	Release     string
+
+	// Branding: public site (PGCR / profile links in Discord embeds) and splash-art CDN. CDNSplashBaseURL empty
+	// means no thumbnails.
+	SiteBaseURL      string
+	CDNSplashBaseURL string
 )
 
 var envIssues []string
@@ -179,7 +185,12 @@ func init() {
 	Environment = getEnvWithDefault("ENVIRONMENT", "development")
 	Release = getEnv("RELEASE")
 
-	if len(envIssues) > 0 {
+	// Public URLs used in Discord embeds and links (optional; DungeonHub has no production domain configured yet).
+	SiteBaseURL = strings.TrimRight(getEnvWithDefault("SITE_BASE_URL", "https://localhost:3000"), "/")
+	CDNSplashBaseURL = strings.TrimRight(getEnv("CDN_SPLASH_BASE_URL"), "/")
+
+	// Unit tests (go test ./...) never read these values; only real binaries must fail fast.
+	if len(envIssues) > 0 && !testing.Testing() {
 		panic("required environment variables are not set: " + strings.Join(envIssues, ", "))
 	}
 }

@@ -3,41 +3,22 @@ package cdn
 import (
 	"fmt"
 	"strings"
+
+	"raidhub/lib/env"
 )
 
-const SplashBase = "https://cdn.raidhub.io/content/splash"
-
-// thumbnailFileOverrides lists CDN splash slugs that do not ship tiny.jpg.
-var thumbnailFileOverrides = map[string]string{
-	"edp":      "small.jpg",
-	"pantheon": "small.png",
+// SplashThumbnailURL returns the Discord thumbnail URL for a dungeon splash slug
+// (definitions.activity_definition.splash_path). It returns "" when the slug is empty or no splash CDN is
+// configured (CDN_SPLASH_BASE_URL), so callers can omit the thumbnail.
+func SplashThumbnailURL(slug string) string {
+	return splashThumbnailURL(env.CDNSplashBaseURL, slug)
 }
 
-// SplashThumbnailURL returns a CDN splash image URL for Discord thumbnails.
-func SplashThumbnailURL(slug string) string {
+func splashThumbnailURL(base, slug string) string {
+	base = strings.TrimRight(base, "/")
 	slug = strings.Trim(slug, "/")
-	if slug == "" {
+	if base == "" || slug == "" {
 		return ""
 	}
-	file, ok := thumbnailFileOverrides[slug]
-	if !ok {
-		file = "tiny.jpg"
-	}
-	return fmt.Sprintf("%s/%s/%s", SplashBase, slug, file)
-}
-
-// ActivitySplashThumbnailURL picks the splash slug for raids vs pantheon modes.
-func ActivitySplashThumbnailURL(isRaid bool, activitySplashPath, versionPath string) string {
-	if !isRaid {
-		versionSlug := strings.Trim(versionPath, "/")
-		if versionSlug != "" {
-			return SplashThumbnailURL(versionSlug)
-		}
-		activitySlug := strings.Trim(activitySplashPath, "/")
-		if activitySlug != "" {
-			return SplashThumbnailURL(activitySlug)
-		}
-		return SplashThumbnailURL("pantheon")
-	}
-	return SplashThumbnailURL(activitySplashPath)
+	return fmt.Sprintf("%s/%s/tiny.jpg", base, slug)
 }

@@ -10,6 +10,7 @@ import (
 
 	"raidhub/lib/messaging/messages"
 	"raidhub/lib/services/player"
+	"raidhub/lib/utils/branding"
 	"raidhub/lib/web/discord"
 )
 
@@ -22,10 +23,11 @@ const (
 	warlockClassHash = 2271682572
 	titanClassHash   = 3655393761
 
-	// RaidHub application emojis (not guild emojis); IDs from the RaidHub bot emoji set.
-	hunterEmoji  = "<:hunter:1500653013784592506>"
-	titanEmoji   = "<:titan:1500653014711668797>"
-	warlockEmoji = "<:warlock:1500653015881875466>"
+	// Class icons are Discord application emojis (<:name:id>) owned by the bot that posts the message. The RaidHub
+	// bot's emoji ids do not render for DungeonHub, so they are empty (no icon) until DungeonHub's own are uploaded.
+	hunterEmoji  = ""
+	titanEmoji   = ""
+	warlockEmoji = ""
 
 	// Unicode U+1F3C1 — Discord :checkered_flag: (PGCR fresh == false, checkpoint / not fresh start).
 	checkpointFlagEmoji = "\U0001F3C1"
@@ -110,7 +112,7 @@ func assembleRaidDiscordEmbed(
 		title = checkpointFlagEmoji + " " + title
 	}
 
-	pgcrURL := fmt.Sprintf("https://raidhub.io/pgcr/%d", instanceId)
+	pgcrURL := branding.PGCRURL(instanceId)
 
 	// Components V2: IS_COMPONENTS_V2 replaces embeds; see https://discord.com/developers/docs/components/reference
 	// Header: optional version (non-Standard) → date range → duration → relative time.
@@ -162,10 +164,8 @@ func assembleRaidDiscordEmbed(
 	}
 }
 
-const raidHubEmoji = "<:RaidHub:1131584991227293717>"
-
 func raidEmbedFooter() *discord.TextDisplay {
-	return discord.NewTextDisplay("-# Powered by [RaidHub](https://raidhub.io) " + raidHubEmoji)
+	return discord.NewTextDisplay("-# Powered by [" + branding.ProductName + "](" + branding.SiteURL("") + ")")
 }
 
 // Discord limits combined markdown text across all Text Display components in one message (Components V2).
@@ -226,8 +226,8 @@ func fireteamPlayerComponents(profiles []player.PlayerProfileForDelivery, stats 
 			b.WriteString(" ")
 		}
 		b.WriteString(linkLabel)
-		b.WriteString("](https://raidhub.io/profile/")
-		b.WriteString(strconv.FormatInt(p.MembershipID, 10))
+		b.WriteString("](")
+		b.WriteString(branding.ProfileURL(p.MembershipID))
 		b.WriteString(") // ")
 		kStr, aStr, dStr := fireteamKADStrings(p, stats)
 		b.WriteString(kStr)

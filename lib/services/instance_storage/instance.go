@@ -81,6 +81,9 @@ func Store(tx *sql.Tx, inst *dto.Instance) (*StoreSideEffects, bool, error) {
 
 	noobsCount, sherpasHappened := determineSherpas(completedDictionary, inst.InstanceId)
 
+	// D3 (CLAUDE.md): every player who completed the instance is credited (clear, fresh/full clear when fresh,
+	// flawless via the instance) whatever inst.PlayerCount is, so disconnects and replacements still count.
+	// Instances with more than 3 players are excluded only from lowman tags and the 3-player team boards (SQL).
 	err = updatePlayerStats(tx, inst, completedDictionary, activityInfo.activityId, noobsCount, sherpasHappened, fastestClearSoFar, &sideEffects.PlayerCrawlRequests)
 	if err != nil {
 		return nil, false, err

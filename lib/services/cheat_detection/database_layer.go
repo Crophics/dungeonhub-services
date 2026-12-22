@@ -47,9 +47,9 @@ func getInstance(instanceId int64) (*Instance, error) {
 			'skullHashes', i."skull_hashes",
 			'platformType', i."platform_type", 
 			'season', i."season_id",
-			'raidPath', ad."splash_path",
+			'activityPath', ad."splash_path",
 			'versionPath', vd."path",
-			'isRaid', ad."is_raid",
+			'isDungeon', ad."is_dungeon",
 			'players', (
 				SELECT 
 					ARRAY_AGG(
@@ -261,8 +261,7 @@ func BlacklistRecentInstances(blacklistedPlayer BlacklistedPlayerDTO) (int64, in
         LEFT JOIN flag_instance fi USING (instance_id)
         LEFT JOIN flag_instance_player fip USING (instance_id, membership_id)
 		LEFT JOIN team_activity_version_leaderboard avl USING (instance_id)
-		LEFT JOIN world_first_contest_leaderboard wfc USING (instance_id)
-		LEFT JOIN team_pantheon_custom_race_leaderboard pcr USING (instance_id)
+		LEFT JOIN dungeon_contest_leaderboard dcl USING (instance_id)
         WHERE ip.membership_id = $1
             AND (
 				fi.cheat_probability >= 0.75 
@@ -280,7 +279,7 @@ func BlacklistRecentInstances(blacklistedPlayer BlacklistedPlayerDTO) (int64, in
 						i.date_completed >= ($2::timestamp - INTERVAL '60 days')
 						OR (
 							i.date_completed >= ($2::timestamp - INTERVAL '1 year')
-							AND (avl.instance_id IS NOT NULL OR wfc.instance_id IS NOT NULL OR pcr.instance_id IS NOT NULL)
+							AND (avl.instance_id IS NOT NULL OR dcl.instance_id IS NOT NULL)
 						)
 					)
 				)

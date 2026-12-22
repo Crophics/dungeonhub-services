@@ -94,7 +94,7 @@ func GetCheaterAccountChance(membershipId int64) (float64, uint64, PlayerAccount
 	err = postgres.DB.QueryRow(`
 		SELECT 
 			COUNT(CASE WHEN i.completed AND flawless THEN 1 END) * 1.0 / GREATEST(COUNT(CASE WHEN i.completed = true THEN 1 END), 1) AS flawless_ratio,
-			COUNT(CASE WHEN i.completed AND player_count <= 3 THEN 1 END) * 1.0 / GREATEST(COUNT(CASE WHEN i.completed = true THEN 1 END), 1) AS lowman_ratio,
+			COUNT(CASE WHEN i.completed AND player_count <= 2 THEN 1 END) * 1.0 / GREATEST(COUNT(CASE WHEN i.completed = true THEN 1 END), 1) AS lowman_ratio,
 			COUNT(CASE WHEN i.completed AND player_count = 1 THEN 1 END) * 1.0 / GREATEST(COUNT(CASE WHEN i.completed = true THEN 1 END), 1) AS solo_ratio
 		FROM instance_player
 		JOIN instance i USING (instance_id)

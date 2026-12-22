@@ -1,5 +1,7 @@
 package discord
 
+import "raidhub/lib/utils/branding"
+
 // FlagIsComponentsV2 enables Discord Components V2 (Text Display, Container, etc.); embeds/content must not be used.
 // See https://discord.com/developers/docs/resources/message#message-object-message-flags
 const FlagIsComponentsV2 = 1 << 15 // 32768
@@ -42,6 +44,14 @@ type Thumbnail struct {
 	URL string `json:"url"`
 }
 
+// NewThumbnail returns nil for an empty URL so the embed omits the thumbnail instead of sending an empty image.
+func NewThumbnail(url string) *Thumbnail {
+	if url == "" {
+		return nil
+	}
+	return &Thumbnail{URL: url}
+}
+
 type Image struct {
 	URL string `json:"url"`
 }
@@ -52,9 +62,9 @@ type Footer struct {
 }
 
 var CommonFooter = Footer{
-	Text:    "RaidHub Alerts",
-	IconURL: "https://raidhub.io/_next/image?url=%2Flogo.png&w=48&q=100",
+	Text:    branding.ProductName + " Alerts",
+	IconURL: branding.LogoURL(),
 }
 
 // DefaultWebhookUsername is the Execute Webhook display name when username is omitted or empty.
-const DefaultWebhookUsername = "RaidHub"
+const DefaultWebhookUsername = branding.ProductName

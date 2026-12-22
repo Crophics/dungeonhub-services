@@ -10,11 +10,6 @@ import (
 var crafteningStart = time.Date(2023, 9, 15, 13, 54, 00, 0, time.UTC)
 var crafteningEnd = time.Date(2023, 9, 18, 4, 00, 9, 0, time.UTC)
 
-// Bubble push-off glitch spread ~2026-06-14 (checkpoint lowmans + Pantheon boss push).
-// Patched 2026-06-23 weekly reset (17:00 UTC).
-var bubblePushOffGlitchStart = time.Date(2026, time.June, 14, 0, 0, 0, 0, time.UTC)
-var bubblePushOffGlitchEnd = time.Date(2026, time.June, 23, 17, 0, 0, 0, time.UTC)
-
 // Skip window for the bad flagging period (prevent recurrence for Sept 16-23, 2025)
 var quickfangStart = time.Date(2025, 9, 16, 17, 0, 0, 0, time.UTC)
 var quickfangEnd = time.Date(2025, 9, 23, 17, 0, 0, 0, time.UTC)
@@ -22,32 +17,6 @@ var quickfangEnd = time.Date(2025, 9, 23, 17, 0, 0, 0, time.UTC)
 // Skip
 var bowModStart = time.Date(2026, 1, 27, 17, 0, 0, 0, time.UTC)
 var bowModEnd = time.Date(2026, 2, 3, 17, 0, 0, 0, time.UTC)
-
-func skipLowmanForKnownStrat(instance *Instance) bool {
-	if !instance.Completed {
-		return false
-	}
-
-	// Finisher knock-off (like Crota checkpoint) — any player count can clear.
-	if instance.Activity == 102 && instance.Version == pantheonVersionMorgethSurpassing {
-		return true
-	}
-
-	if !instance.DateCompleted.After(bubblePushOffGlitchStart) ||
-		!instance.DateCompleted.Before(bubblePushOffGlitchEnd) {
-		return false
-	}
-
-	switch instance.Activity {
-	case 15: // Desert Perpetual — fresh + checkpoint
-		return true
-	case 7, 9, 10, 12: // Garden / VoG / Vow / RoN — final boss checkpoint only
-		return instance.Fresh != nil && !*instance.Fresh
-	case 102: // Pantheon 2 — Insurrection Prime Rev (bubble push-off only)
-		return instance.Version == pantheonVersionInsurrectionPrimeRevolutionary
-	}
-	return false
-}
 
 func (h ActivityHeuristic) apply(instance *Instance) (ResultTuple, map[int64]ResultTuple) {
 	// Instances overlapping known problematic windows should be skipped
@@ -58,19 +27,12 @@ func (h ActivityHeuristic) apply(instance *Instance) (ResultTuple, map[int64]Res
 		return ResultTuple{}, map[int64]ResultTuple{}
 	}
 
-	if !instance.Completed && (instance.Activity == 4 || instance.Activity == 11) {
-		// lot's of shuro and golgy false positive flags here potentially
-		return ResultTuple{}, map[int64]ResultTuple{}
-	}
-
 	var lowmanPrb float64
 	var lowmanReasonBit uint64
 	var lowmanExplanation string
 
 	if instance.Completed {
-		if skipLowmanForKnownStrat(instance) {
-			lowmanPrb, lowmanReasonBit, lowmanExplanation = nilResult()
-		} else if instance.Fresh != nil && *instance.Fresh {
+		if instance.Fresh != nil && *instance.Fresh {
 			lowmanPrb, lowmanReasonBit, lowmanExplanation = h.applyFreshLowman(instance)
 		} else {
 			lowmanPrb, lowmanReasonBit, lowmanExplanation = h.applyCheckpointLowman(instance)
@@ -114,7 +76,7 @@ func (h ActivityHeuristic) applyCheckpointLowman(instance *Instance) (float64, u
 func (h ActivityHeuristic) iterateLowmanData(key string, arr []LowmanData, instance *Instance, isCheckpoint bool) (float64, uint64, string) {
 	for _, data := range arr {
 		var explanation string
-		var reasonBit = h.RaidBit
+		var reasonBit = h.ActivityBit
 		if instance.PlayerCount < data.MinPlayers {
 			if isCheckpoint {
 				if instance.DurationSeconds < int(data.MinTime.Seconds()) {
@@ -126,7 +88,7 @@ func (h ActivityHeuristic) iterateLowmanData(key string, arr []LowmanData, insta
 			} else {
 				explanation = fmt.Sprintf(
 					"cleared fresh %s (%s) with %d players, expected at least %d",
-					h.RaidName, key, instance.PlayerCount, data.MinPlayers,
+					h.ActivityName, key, instance.PlayerCount, data.MinPlayers,
 				)
 				reasonBit |= TooFewPlayersFresh
 			}
@@ -150,7 +112,7 @@ func (h ActivityHeuristic) iterateLowmanData(key string, arr []LowmanData, insta
 					flawlessStr = "flawless "
 				}
 				reasonBit |= UnlikelyLowman
-				clearName := h.RaidName
+				clearName := h.ActivityName
 				if isCheckpoint {
 					clearName = h.CheckpointName
 				}
@@ -178,7 +140,7 @@ func (h ActivityHeuristic) iterateLowmanData(key string, arr []LowmanData, insta
 			} else {
 				explanation = fmt.Sprintf(
 					"cleared fresh %s with %d players outside of the window",
-					h.RaidName, instance.PlayerCount,
+					h.ActivityName, instance.PlayerCount,
 				)
 				reasonBit |= TooFewPlayersFresh
 			}
@@ -218,7 +180,7 @@ func (h ActivityHeuristic) applyGeneral(instance *Instance, lowmanPrb float64, l
 	}
 
 	var finalResult ResultTuple
-	finalResult.Reason = h.RaidBit
+	finalResult.Reason = h.ActivityBit
 	finalExplanations := make([]string, 0)
 	var cheatedTimePrb float64 = 0.0
 	var timeDilationPrb float64 = 0.0
@@ -253,20 +215,18 @@ func (h ActivityHeuristic) applyGeneral(instance *Instance, lowmanPrb float64, l
 			cheatedTimePrb = completionTimeCurve(completionTimeRatio)
 			cheatedTimeExplanation = fmt.Sprintf(
 				"cleared %s in %02d:%02d, expected %02d:%02d (adjusted for player count: %d:%d)",
-				h.RaidName, instance.DurationSeconds/60, instance.DurationSeconds%60,
+				h.ActivityName, instance.DurationSeconds/60, instance.DurationSeconds%60,
 				int(estimatedWorldRecordAtClearTime/60), int(estimatedWorldRecordAtClearTime)%60,
 				int(adjustedExpectedRecordTime/60), int(adjustedExpectedRecordTime)%60,
 			)
 		}
-
-		cheatedTimePrb, cheatedTimeExplanation = mergePantheonDurationCheck(h, instance, cheatedTimePrb, cheatedTimeExplanation)
 
 		if h.MinFreshKills > 0 {
 			ratio := float64(totalInstanceKills+1) / float64(h.MinFreshKills+1)
 			// Instances with a lower min kill count are harder to flag
 			totalKillsCheatPrb = totalInstanceKillsCurve(ratio) * totalInstanceKillsSecondaryCurve(float64(h.MinFreshKills+1))
 			totalKillsCheatExplanation = fmt.Sprintf("cleared fresh %s with %d kills, expected at least %d",
-				h.RaidName, totalInstanceKills, h.MinFreshKills)
+				h.ActivityName, totalInstanceKills, h.MinFreshKills)
 
 			// adjust really low kill counts to be more likely to be flagged
 			localMin := (min(h.MinFreshKills, 30))
@@ -293,8 +253,6 @@ func (h ActivityHeuristic) applyGeneral(instance *Instance, lowmanPrb float64, l
 		finalResult.Probability = cumulativeProbability(totalKillsCheatPrb, cheatedTimePrb, timeDilationPrb)
 	} else if instance.Completed {
 		finalExplanations = append(finalExplanations, "checkpoint completion")
-
-		cheatedTimePrb, cheatedTimeExplanation = mergePantheonDurationCheck(h, instance, cheatedTimePrb, cheatedTimeExplanation)
 
 		if h.MinCheckpointKills > 0 {
 			ratio := float64(totalInstanceKills+1) / float64(h.MinCheckpointKills+1)
@@ -410,7 +368,7 @@ func (h ActivityHeuristic) applyGeneral(instance *Instance, lowmanPrb float64, l
 
 	if p2orMore > Threshold {
 		finalResult.Reason |= TwoPlusCheaters
-		finalExplanations = append(finalExplanations, fmt.Sprintf("multiple players cheating in %s", h.RaidName))
+		finalExplanations = append(finalExplanations, fmt.Sprintf("multiple players cheating in %s", h.ActivityName))
 	}
 	finalResult.Probability = cumulativeProbability(finalResult.Probability, p2orMore)
 

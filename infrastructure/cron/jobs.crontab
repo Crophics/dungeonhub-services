@@ -1,4 +1,4 @@
-# RaidHub Services - Cron Jobs
+# DungeonHub Services - Cron Jobs
 #
 # Install this crontab with: crontab infrastructure/cron/jobs.crontab
 #
@@ -25,23 +25,18 @@ STDERR=/var/log/raidhub/cron.err
 # Uses Go tool (handles cache refresh + clear automatically)
 5 10 * * * refresh-view individual_global_leaderboard
 
-# Individual Raid Leaderboard - Daily at 9:05 AM UTC
-# id: refresh-view-individual-raid-leaderboard
+# Individual Dungeon Leaderboard - Daily at 9:05 AM UTC
+# id: refresh-view-individual-dungeon-leaderboard
 # Uses Go tool (handles cache refresh + clear automatically)
-5 9 * * * refresh-view individual_raid_leaderboard
+5 9 * * * refresh-view individual_dungeon_leaderboard
 
-# World First Contest Leaderboard - Daily at 5:00 PM UTC
-# id: refresh-view-world-first-contest-leaderboard
-0 17 * * * refresh-view world_first_contest_leaderboard
+# Dungeon Contest / Day-One Leaderboard - Daily at 5:00 PM UTC
+# id: refresh-view-dungeon-contest-leaderboard
+0 17 * * * refresh-view dungeon_contest_leaderboard
 
 # Team Activity Version Leaderboard - Daily at 7:00 PM UTC
 # id: refresh-view-team-activity-version-leaderboard
 0 19 * * * refresh-view team_activity_version_leaderboard
-
-# Pantheon Custom Race Leaderboard - Every 3 minutes during race window
-# id: refresh-view-team-pantheon-custom-race-leaderboard
-# TODO: remove this entry after the race ends
-*/3 * * * * refresh-view team_pantheon_custom_race_leaderboard
 
 # ============================================================================
 # Process Missed PGCRs

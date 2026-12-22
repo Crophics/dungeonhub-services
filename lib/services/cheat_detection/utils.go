@@ -25,15 +25,15 @@ func resultsAdjustedIfSolo(instance *Instance, instanceResult ResultTuple, playe
 		}
 
 		return ResultTuple{
-				Probability: maxPrb,
-				Explanation: combinedExplanation,
-				Reason:      player.Reason | instanceResult.Reason | Solo,
-			}, map[int64]ResultTuple{player.MembershipId: {
-				MembershipId: player.MembershipId,
-				Probability:  maxPrb,
-				Explanation:  combinedExplanation,
-				Reason:       player.Reason | instanceResult.Reason | Solo,
-			}}
+			Probability: maxPrb,
+			Explanation: combinedExplanation,
+			Reason:      player.Reason | instanceResult.Reason | Solo,
+		}, map[int64]ResultTuple{player.MembershipId: {
+			MembershipId: player.MembershipId,
+			Probability:  maxPrb,
+			Explanation:  combinedExplanation,
+			Reason:       player.Reason | instanceResult.Reason | Solo,
+		}}
 	} else {
 		return instanceResult, playerResults
 	}
@@ -94,8 +94,6 @@ var (
 	notCompletedAdjustmentCurve           = buildLogisticCurve(0.0052, 220)
 	timeDilationCurve                     = buildLogisticCurve(12, 0.6)
 	varLowmanCheckpointDurationRatioCurve = buildLogisticCurve(15, 0.82)
-	// Softer than completionTimeCurve; pantheon speedruns can legitimately hug the floor.
-	pantheonCompletionTimeCurve = buildLogisticCurve(18, 0.72)
 )
 
 func participationCurve(playerCount int, playerTotalKills int, totalInstanceKills int, playerTimePlayedSeconds int, totalTimeForAllPlayers int) float64 {
@@ -106,6 +104,8 @@ func participationCurve(playerCount int, playerTotalKills int, totalInstanceKill
 	participationComparedToExpectedRatio := math.Pow((float64(playerTotalKills)/float64(totalInstanceKills+1)), 1.25) / (float64(playerTimePlayedSeconds) / float64(totalTimeForAllPlayers+1))
 	participationPercentage := (float64(playerTotalKills+1) / float64(totalInstanceKills+1)) * (float64(min(playerTotalKills, 50.0)) / 50.0)
 
+	// RaidHub's exact constants (raid baseline 6), kept so dungeon runs, including a player who joins late into a
+	// fresh solo run, are attributed exactly as RaidHub attributes them.
 	adjPcount := min(max(1, playerCount), 8)
 	k := -1.6 - (0.35 * float64(6-adjPcount))
 	x0 := 3.0 + (-0.45 * float64(6-adjPcount))

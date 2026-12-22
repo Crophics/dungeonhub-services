@@ -122,7 +122,7 @@ func queryTopPlayers(ctx context.Context, limit int) ([]PlayerTransport, error) 
 			   OR wfr_score_rank <= $1
 			UNION
 			SELECT membership_id 
-			FROM leaderboard.individual_raid_leaderboard 
+			FROM leaderboard.individual_dungeon_leaderboard 
 			WHERE clears_rank <= $1 
 			   OR fresh_clears_rank <= $1 
 			   OR sherpas_rank <= $1
