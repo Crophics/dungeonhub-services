@@ -11,10 +11,13 @@ import (
 
 var logger = logging.NewLogger("INSTANCE_SERVICE")
 
+// CheckExists reports whether a run is stored, or was dropped on purpose (core.dropped_instance), so the PGCR
+// crawl skips both.
 func CheckExists(instanceId int64) (bool, error) {
 	var exists bool
 	err := postgres.DB.QueryRow(`
 		SELECT EXISTS(SELECT 1 FROM instance WHERE instance_id = $1)
+			OR EXISTS(SELECT 1 FROM core.dropped_instance WHERE instance_id = $1)
 	`, instanceId).Scan(&exists)
 	if err != nil {
 		logger.Error("INSTANCE_EXISTS_CHECK_ERROR", err, map[string]any{

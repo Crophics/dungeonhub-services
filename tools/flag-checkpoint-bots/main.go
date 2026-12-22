@@ -1,13 +1,13 @@
-// flag-checkpoint-bots finds checkpoint bot accounts by behaviour and takes them off the leaderboards.
+// flag-checkpoint-bots finds checkpoint bot accounts by behaviour and leaves them out of In Dungeon Time.
 //
 // A bot parks at a dungeon checkpoint for hours while hundreds of players join for about a minute to take the
 // checkpoint. Bots are not rare completers: they are still in the lobby when a real fireteam finishes from their
 // checkpoint, so CheckpointBot accounts complete 20-40% of their runs. What sets them apart is time: nearly all
 // of it in lobbies of more than -lobby-players players, many hours per lobby, across many lobbies.
 //
-// Matches are recorded in flagging.checkpoint_bot and get cheat_level 2 (leaderboards keep cheat_level < 2).
-// Level 2 does not cascade to their runs, so completers keep their clears (CLAUDE.md D3). Existing higher
-// levels are kept. Reset a false positive with the clear-player or clear-flags tools.
+// Matches are recorded in flagging.checkpoint_bot. They are not marked as cheaters (cheat_level is untouched): the
+// table only leaves them out of In Dungeon Time (cache._in_dungeon_time_eligibility), and their runs and every
+// completer's clears stay as they are (CLAUDE.md D3). Delete a row to undo a false positive.
 package main
 
 import (
@@ -28,8 +28,6 @@ var (
 	minLobbies    = flag.Int("min-lobbies", 10, "minimum number of lobbies")
 	dryRun        = flag.Bool("dry-run", false, "list matches without flagging them")
 )
-
-const botLevel = 2
 
 const candidatesQuery = `
 WITH lobby AS (
@@ -113,24 +111,13 @@ func main() {
 }
 
 func flagBot(c candidate) error {
-	tx, err := postgres.DB.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`
+	_, err := postgres.DB.Exec(`
 		INSERT INTO flagging.checkpoint_bot (membership_id, lobby_seconds, total_seconds, lobby_runs)
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (membership_id) DO UPDATE SET
 			lobby_seconds = EXCLUDED.lobby_seconds,
 			total_seconds = EXCLUDED.total_seconds,
 			lobby_runs = EXCLUDED.lobby_runs,
-			updated_at = NOW()`, c.membershipId, c.lobbySeconds, c.totalSeconds, c.lobbyRuns); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`UPDATE core.player SET cheat_level = GREATEST(cheat_level, $1) WHERE membership_id = $2`,
-		botLevel, c.membershipId); err != nil {
-		return err
-	}
-	return tx.Commit()
+			updated_at = NOW()`, c.membershipId, c.lobbySeconds, c.totalSeconds, c.lobbyRuns)
+	return err
 }

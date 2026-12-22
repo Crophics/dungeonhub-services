@@ -63,9 +63,9 @@ func main() {
 	var cacheViews []string
 	switch viewName {
 	case "individual_global_leaderboard":
-		cacheViews = []string{"_global_leaderboard_cache"}
+		cacheViews = []string{"_in_dungeon_time_eligibility", "_global_leaderboard_cache"}
 	case "individual_dungeon_leaderboard":
-		cacheViews = []string{"_individual_activity_leaderboard_cache"}
+		cacheViews = []string{"_in_dungeon_time_eligibility", "_individual_activity_leaderboard_cache"}
 	}
 
 	// Step 1: Refresh caches first if they exist

@@ -28,6 +28,21 @@ func StorePGCR(ctx context.Context, inst *dto.Instance, raw *bungie.DestinyPostG
 		inst.Hash = pgcr_processing.ResolveInstanceActivityHash(raw.ActivityDetails)
 	}
 
+	// A checkpoint run nobody completed (a checkpoint lobby or grab) is not stored in Postgres or ClickHouse;
+	// only its ID is kept, so the PGCR crawl does not fetch it again.
+	if inst.IsEmptyCheckpointRun() {
+		if err := recordDroppedInstance(inst.InstanceId); err != nil {
+			logger.Warn("FAILED_TO_RECORD_DROPPED_INSTANCE", err, map[string]any{logging.INSTANCE_ID: inst.InstanceId})
+			return nil, false, err
+		}
+		global_metrics.InstanceStorageOperations.WithLabelValues("drop_empty_checkpoint_run", "success").Inc()
+		logger.Debug("EMPTY_CHECKPOINT_RUN_DROPPED", map[string]any{
+			logging.INSTANCE_ID: inst.InstanceId,
+			"player_count":      inst.PlayerCount,
+		})
+		return nil, false, nil
+	}
+
 	// Start transaction for atomic storage of pgcr + instance data
 	tx, err := postgres.DB.Begin()
 	if err != nil {
