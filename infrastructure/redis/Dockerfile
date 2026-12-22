@@ -1,13 +1,15 @@
-# Redis from Debian apt (same family as a bare-metal bullseye install), not the upstream redis Docker Hub image.
-FROM debian:bullseye-slim
+# Redis from Debian apt (same family as a bare-metal Debian install), not the upstream redis Docker Hub image.
+# bookworm: bullseye's security pool 404s for redis-server since bullseye LTS ended (2026-08).
+FROM debian:bookworm-slim
 
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends redis-server \
 	&& rm -rf /var/lib/apt/lists/*
 
 # Package defaults: loopback-only and systemd; fix for container networking and no systemd.
-RUN sed -i 's/^bind 127.0.0.1 ::1/bind 0.0.0.0/' /etc/redis/redis.conf \
-	&& sed -i 's/^bind 127.0.0.1$/bind 0.0.0.0/' /etc/redis/redis.conf \
+RUN sed -i 's/^bind 127\.0\.0\.1.*$/bind 0.0.0.0/' /etc/redis/redis.conf \
+	&& grep -q '^bind 0\.0\.0\.0$' /etc/redis/redis.conf \
+	&& sed -i 's/^protected-mode yes/protected-mode no/' /etc/redis/redis.conf \
 	&& sed -i 's/^supervised systemd/supervised no/' /etc/redis/redis.conf \
 	&& sed -i 's/^supervised auto/supervised no/' /etc/redis/redis.conf
 
