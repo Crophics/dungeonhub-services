@@ -5,6 +5,8 @@ import (
 	"sync"
 	"time"
 
+	"raidhub/lib/messaging/publishing"
+	"raidhub/lib/messaging/routing"
 	"raidhub/lib/services/dungeon_catalog"
 	"raidhub/lib/utils/logging"
 	"raidhub/lib/web/bungie"
@@ -122,10 +124,16 @@ func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
 		close(instanceIds)
 	}()
 
-	// Collect instance IDs
-	activityCount := 0
-	for range instanceIds {
-		activityCount++
+	// Queue every run for the PGCR crawl, which skips runs already stored and fetches and stores the rest, so a
+	// player's whole dungeon history (and every fireteam member's clear in it) reaches the database.
+	activityCount, failed := queueHistoryInstances(instanceIds, func(id int64) error {
+		return publishing.PublishInt64Message(ctx, routing.PGCRCrawl, id)
+	})
+	if failed > 0 {
+		logger.Warn("HISTORY_INSTANCES_PUBLISH_FAILED", nil, map[string]any{
+			logging.MEMBERSHIP_ID: membershipId,
+			logging.COUNT:         failed,
+		})
 	}
 	logger.Info("ACTIVITIES_FETCHED", map[string]any{
 		logging.MEMBERSHIP_ID: membershipId,
@@ -151,4 +159,21 @@ func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
 	})
 
 	return nil
+}
+
+// queueHistoryInstances drains ids, publishing each distinct instance id once. It returns the number of ids read
+// and the number whose publish failed. The channel is always drained so the history fetchers never block.
+func queueHistoryInstances(ids <-chan int64, publish func(int64) error) (count int, failed int) {
+	seen := make(map[int64]struct{})
+	for id := range ids {
+		count++
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		if err := publish(id); err != nil {
+			failed++
+		}
+	}
+	return count, failed
 }
