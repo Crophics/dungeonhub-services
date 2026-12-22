@@ -3,10 +3,13 @@ package routing
 // Queue routing constants for all async processing
 const (
 	// Player data processing queues
-	PlayerCrawl   = "player_crawl"
-	ActivityCrawl = "activity_history_crawl"
-	CharacterFill = "character_fill"
-	ClanCrawl     = "clan_crawl"
+	PlayerCrawl = "player_crawl"
+	// On-demand profile lookups from the API, kept apart from the bulk refreshes instance storage queues on
+	// player_crawl so a lookup never waits behind a backfill.
+	PlayerCrawlPriority = "player_crawl_priority"
+	ActivityCrawl       = "activity_history_crawl"
+	CharacterFill       = "character_fill"
+	ClanCrawl           = "clan_crawl"
 
 	// PGCR processing queues
 	PGCRRetry = "pgcr_blocked_retry"

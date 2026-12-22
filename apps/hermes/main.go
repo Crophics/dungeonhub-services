@@ -76,6 +76,7 @@ func main() {
 
 	topics := []processing.Topic{
 		qw.PlayerCrawlTopic(),
+		qw.PlayerCrawlPriorityTopic(),
 		qw.PgcrBlockedTopic(),
 		qw.ActivityHistoryTopic(),
 		qw.CharacterFillTopic(),

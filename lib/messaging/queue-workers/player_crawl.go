@@ -37,6 +37,31 @@ func PlayerCrawlTopic() processing.Topic {
 	}, processPlayerCrawl)
 }
 
+// PlayerCrawlPriorityTopic serves on-demand profile lookups (routing.PlayerCrawlPriority) with the same
+// processing as PlayerCrawlTopic. Its queue only holds what users just opened, so a few workers keep it empty.
+func PlayerCrawlPriorityTopic() processing.Topic {
+	return processing.NewTopic(processing.TopicConfig{
+		QueueName:             routing.PlayerCrawlPriority,
+		MinWorkers:            2,
+		MaxWorkers:            10,
+		DesiredWorkers:        3,
+		KeepInReady:           true,
+		PrefetchCount:         1,
+		ScaleUpThreshold:      20,
+		ScaleDownThreshold:    2,
+		ScaleUpPercent:        0.5,
+		ScaleDownPercent:      0.1,
+		MinWorkersPerStep:     1,
+		MaxWorkersPerStep:     5,
+		ConsecutiveChecksUp:   1,
+		ConsecutiveChecksDown: 3,
+		ScaleCooldown:         30 * time.Second,
+		BungieSystemDeps:      []string{"Destiny2", "D2Profiles", "Activities"},
+		MaxRetryCount:         0,
+		RetryDelay:            processing.ExponentialRetryDelay(5 * time.Minute),
+	}, processPlayerCrawl)
+}
+
 // processPlayerCrawl handles player crawl messages
 func processPlayerCrawl(worker processing.WorkerInterface, message amqp.Delivery) error {
 	membershipId, err := processing.ParseInt64(worker, message.Body)

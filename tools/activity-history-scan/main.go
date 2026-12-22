@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -14,12 +15,52 @@ import (
 var logger = logging.NewLogger("activity-history-scan")
 
 const (
-	numProfiles          = 2_500
 	topXProfiles         = 500_000
 	lastCrawledThreshold = "180 days"
+
+	versionMaster  = 4  // definitions.version_definition
+	versionContest = 32 // counts only before the dungeon's contest_end
 )
 
+var numProfiles = flag.Int("limit", 2_500, "number of players to queue for a full history crawl")
+
+// Players due for a history crawl, most valuable first: anyone with a verified notable dungeon completion (a
+// fresh full clear, a Master or in-window Contest clear, or a lowman of at most 2 players that was not a
+// checkpoint run; fresh IS NULL, pre-Haunted, still counts; blacklisted runs never count) ahead of players who
+// only have checkpoint or casual runs, then by search score. Checkpoint lowmans are excluded because most are
+// solo checkpoint farms, the casual play this ordering is meant to put last. Candidates are the top
+// topXProfiles by search score, as before. On-demand profile lookups do not go through this scan.
+var scanQuery = fmt.Sprintf(`WITH candidates AS (
+		SELECT membership_id, _search_score FROM player
+		WHERE history_last_crawled IS NULL OR history_last_crawled < NOW() - INTERVAL '%s'
+		ORDER BY _search_score DESC
+		LIMIT $1
+	), ranked AS (
+		SELECT c.membership_id, c._search_score, EXISTS (
+			SELECT 1
+			FROM instance_player ip
+			JOIN instance i ON i.instance_id = ip.instance_id
+			JOIN activity_version av ON av.hash = i.hash
+			JOIN activity_definition ad ON ad.id = av.activity_id
+			WHERE ip.membership_id = c.membership_id
+				AND ip.completed AND i.completed
+				AND NOT EXISTS (SELECT 1 FROM blacklist_instance b WHERE b.instance_id = i.instance_id)
+				AND (
+					i.fresh
+					OR (i.player_count <= 2 AND i.fresh IS DISTINCT FROM false)
+					OR av.version_id = %d
+					OR (av.version_id = %d AND ad.contest_end IS NOT NULL AND i.date_started < ad.contest_end)
+				)
+		) AS notable
+		FROM candidates c
+	)
+	SELECT membership_id, notable FROM ranked
+	ORDER BY notable DESC, _search_score DESC
+	LIMIT $2`, lastCrawledThreshold, versionMaster, versionContest)
+
 func main() {
+	logging.ParseFlags()
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
@@ -34,39 +75,40 @@ func main() {
 	publishing.Wait()
 
 	logger.Debug("QUERYING_PLAYERS_TO_SCAN", map[string]any{})
-
-	query := fmt.Sprintf(`SELECT * FROM (
-		SELECT membership_id FROM player
-		WHERE history_last_crawled IS NULL OR (history_last_crawled < NOW() - INTERVAL '%s')
-		ORDER BY _search_score DESC
-		LIMIT $1
-	) foo
-	ORDER BY RANDOM() LIMIT $2`, lastCrawledThreshold)
-
-	rows, err := postgres.DB.QueryContext(ctx, query, topXProfiles, numProfiles)
+	rows, err := postgres.DB.QueryContext(ctx, scanQuery, topXProfiles, *numProfiles)
 	if err != nil {
 		logger.Fatal("ERROR_QUERYING_PLAYERS_TO_SCAN", err, nil)
 	}
 	defer rows.Close()
 
-	var id int64
 	logger.Info("SCANNING", map[string]any{})
-	count := 0
+	count, notableCount := 0, 0
 	for rows.Next() {
-		rows.Scan(&id)
-		err = publishing.PublishInt64Message(ctx, routing.ActivityCrawl, id)
-		if err != nil {
-			logger.Error("ERROR_PUBLISHING_INSTANCE_ID", err, map[string]any{
-				"instance_id": id,
+		var id int64
+		var notable bool
+		if err := rows.Scan(&id, &notable); err != nil {
+			logger.Fatal("ERROR_SCANNING_PLAYER_ROW", err, nil)
+		}
+		if err := publishing.PublishInt64Message(ctx, routing.ActivityCrawl, id); err != nil {
+			logger.Error("ERROR_PUBLISHING_MEMBERSHIP_ID", err, map[string]any{
+				logging.MEMBERSHIP_ID: id,
 			})
+			continue
 		}
 		count++
+		if notable {
+			notableCount++
+		}
+	}
+	if err := rows.Err(); err != nil {
+		logger.Fatal("ERROR_READING_PLAYERS_TO_SCAN", err, nil)
 	}
 
 	logger.Info("ACTIVITY_HISTORY_SCAN_COMPLETE", map[string]any{
-		"scanned_players":            numProfiles,
-		"top_x_profiles":             topXProfiles,
-		"last_crawled_threshold":     lastCrawledThreshold,
-		"num_instance_ids_published": count,
+		"limit":                  *numProfiles,
+		"top_x_profiles":         topXProfiles,
+		"last_crawled_threshold": lastCrawledThreshold,
+		"queued_players":         count,
+		"queued_notable_players": notableCount,
 	})
 }
