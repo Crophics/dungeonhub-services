@@ -1,0 +1,23 @@
+DungeonHub Services
+https://github.com/Crophics/dungeonhub-services
+
+DungeonHub Services is a modified derivative work of RaidHub Services:
+
+    RaidHub Services
+    Copyright (c) 2025 RaidHub
+    https://github.com/Raid-Hub/Services
+
+Both the original work and this derivative work are licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0); see LICENSE or
+https://creativecommons.org/licenses/by-sa/4.0/. Modifications made for DungeonHub are released
+under the same license.
+
+Changes: DungeonHub adapts RaidHub's raid tracker to Destiny 2 dungeons. It changes the activity
+filters and manifest seeds (dungeon activities only), the database schema, leaderboards and
+completion tags (3-player fireteams, dungeon lowman tags), the fresh-run rules, PGCR crawling and
+ingestion (priority queues, a history cutoff, dropped empty checkpoint runs), checkpoint-bot
+handling and the local tooling. The full list of changes is the git history of this repository
+after RaidHub's commits.
+
+DungeonHub is an independent fan project. It is not affiliated with, endorsed by or sponsored by
+RaidHub or Bungie, Inc. Destiny and Destiny 2 are trademarks of Bungie, Inc.

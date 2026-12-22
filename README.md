@@ -1,6 +1,14 @@
-# RaidHub Services
+# DungeonHub Services
 
-Microservices architecture for managing Destiny 2 raid completion data collection, processing, and analysis.
+Microservices for collecting, processing and analysing Destiny 2 dungeon completion data.
+
+## Attribution & License
+
+DungeonHub Services is a **modified derivative work** of [RaidHub Services](https://github.com/Raid-Hub/Services), copyright (c) 2025 RaidHub. Full credit for the original architecture and code goes to **RaidHub**. DungeonHub adapts it from raids to dungeons; see [NOTICE](NOTICE) for a summary of the changes, and this repository's git history for every change.
+
+The original work and this derivative are licensed under the [Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/) (see [LICENSE](LICENSE)). DungeonHub's modifications are released under the same license.
+
+DungeonHub is an independent fan project and is **not affiliated with, endorsed by or sponsored by RaidHub or Bungie, Inc.** Destiny and Destiny 2 are trademarks of Bungie, Inc.
 
 ## Architecture
 
@@ -401,4 +409,4 @@ Workers automatically scale based on queue depth and processing metrics.
 
 ## License
 
-See LICENSE file for details.
+CC BY-SA 4.0; see [LICENSE](LICENSE), [NOTICE](NOTICE) and [Attribution & License](#attribution--license).
