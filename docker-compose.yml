@@ -45,6 +45,7 @@ services:
       <<: *app-build
       args:
         APP_NAME: atlas
+    # Development mode: skips two of every three instances. docker-compose.prod.yml selects production mode.
     # ATLAS_FLAGS (Services/.env) overrides the flags, e.g. "--max-workers 40" for production mode locally.
     command: ${ATLAS_FLAGS:---dev}
     depends_on:
@@ -90,11 +91,11 @@ services:
     volumes:
       # Mount .env file for binaries to load
       - ./.env:/RaidHub/.env:ro
-      # Mount crontab file - both dcron and cron-manager read from /var/spool/cron/crontabs/root
+      # The entrypoint installs this file as root's crontab, so restart the container after editing it
       # CRON_JOBS_FILE (Services/.env) can select a local schedule, e.g. ./infrastructure/cron/jobs.local.crontab
-      - ${CRON_JOBS_FILE:-./infrastructure/cron/jobs.crontab}:/var/spool/cron/crontabs/root:ro
-      # Mount RaidHub definitions
-      - ./.raidhub/defs:/RaidHub/defs:ro
+      - ${CRON_JOBS_FILE:-./infrastructure/cron/jobs.crontab}:/etc/raidhub/jobs.crontab:ro
+      # manifest-downloader writes the Destiny definitions here
+      - ./.raidhub/defs:/RaidHub/defs
       # Shared with hermes/atlas: process-missed-pgcrs reads the missed PGCR log here
       - ./.raidhub:/.raidhub
       - ./volumes/cron/log:/var/log

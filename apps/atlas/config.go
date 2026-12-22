@@ -1,8 +1,11 @@
 package main
 
 import (
+	"errors"
 	"flag"
+	"strings"
 
+	"raidhub/lib/env"
 	"raidhub/lib/utils/logging"
 )
 
@@ -23,6 +26,10 @@ const (
 )
 
 func parseConfig() AtlasConfig {
+	if err := validateMode(*devFlag, env.Environment); err != nil {
+		AtlasLogger.Fatal("DEV_MODE_IN_PRODUCTION", err, nil)
+	}
+
 	// Apply dev mode defaults
 	effectiveDevSkip := 0
 	effectiveMaxWorkers := maxWorkers
@@ -110,4 +117,12 @@ func parseConfig() AtlasConfig {
 	})
 
 	return config
+}
+
+// validateMode rejects development mode, which skips most instances, in a production environment.
+func validateMode(dev bool, environment string) error {
+	if dev && strings.EqualFold(environment, "production") {
+		return errors.New("--dev skips most instances and is not allowed when ENVIRONMENT=production")
+	}
+	return nil
 }

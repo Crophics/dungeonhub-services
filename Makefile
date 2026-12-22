@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: seed tools migrate compose env rebuild-apps rebuild-app recreate-apps recreate-app atlas hermes zeus apps config sync-dashboards infra
+.PHONY: seed tools migrate compose up-prod env rebuild-apps rebuild-app recreate-apps recreate-app atlas hermes zeus apps config sync-dashboards infra
 # Go Binaries (optional - for production tool binaries)
 GO_BUILD = go build
 BIN_DIR = ./bin/
@@ -12,9 +12,11 @@ default: tools atlas hermes zeus
 tools:
 	mkdir -p $(BIN_DIR)
 	$(GO_BUILD) -o $(BIN_DIR) $(TOOLS_DIR)...
+	cp infrastructure/cron/run-job $(BIN_DIR)run-job
 
 # Docker Services
 DOCKER_COMPOSE = docker compose -f docker-compose.yml --env-file ./.env
+DOCKER_COMPOSE_PROD = docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file ./.env
 
 # Development Commands (Recommended)
 dev:
@@ -26,6 +28,10 @@ dev:
 
 up:
 	$(DOCKER_COMPOSE) up -d
+
+# Production: every service, with the crawler in production mode
+up-prod:
+	$(DOCKER_COMPOSE_PROD) up -d --build
 
 down:
 	$(DOCKER_COMPOSE) down

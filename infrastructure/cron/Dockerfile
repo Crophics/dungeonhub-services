@@ -34,6 +34,7 @@ RUN apk add --no-cache dcron tzdata bash supervisor
 
 # Copy binaries from build stage
 COPY --from=build /out/ /RaidHub/bin/
+COPY --chmod=755 infrastructure/cron/run-job /RaidHub/bin/run-job
 
 # Copy cron manager binary separately
 COPY --from=build /out/cron-manager /usr/local/bin/cron-manager
@@ -71,6 +72,9 @@ RUN echo "[supervisord]" > /etc/supervisord.conf && \
 
 # Expose port for cron manager
 EXPOSE 8008
+
+COPY --chmod=755 infrastructure/cron/entrypoint.sh /usr/local/bin/cron-entrypoint
+ENTRYPOINT ["cron-entrypoint"]
 
 # Start supervisor to run both services
 CMD ["supervisord", "-c", "/etc/supervisord.conf"]

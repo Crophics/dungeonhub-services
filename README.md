@@ -132,7 +132,7 @@ make seed         # Populate seed data
 ### Configuration
 
 ```bash
-make cron         # Install cron jobs from infrastructure/cron/prod.crontab
+make cron         # Install cron jobs from infrastructure/cron/jobs.crontab
 ```
 
 ## Application Services
@@ -159,7 +159,9 @@ These applications run on a schedule via system crontab:
 - **`cheat-detection`** - Cheat detection and account maintenance (runs 4 times daily)
 - **`refresh-view`** - Refreshes materialized views (runs daily)
 
-Configure in: `infrastructure/cron/prod.crontab`
+Configure in: `infrastructure/cron/jobs.crontab`. Start every tool there through `/RaidHub/bin/run-job`, which gives it
+the container's environment. Restart the `cron` container after editing the schedule, and rebuild it (`make cron-dev`) after
+pulling changes to it. Failed runs are reported in `docker compose logs cron` and `volumes/cron/log/raidhub/cron.err`.
 
 ### Manual Tools
 
@@ -191,6 +193,17 @@ Access services:
 - **Zeus**: http://localhost:7777 (Bungie API proxy)
 
 ### Production Mode
+
+**With Docker Compose:**
+
+```bash
+make up-prod    # docker-compose.yml + docker-compose.prod.yml
+```
+
+This runs the crawler in production mode and sets `ENVIRONMENT=production`; Atlas refuses to start with `--dev` there.
+Plain `make up` runs it in development mode, which skips two of every three instances. Production mode resumes from the
+latest stored instance, so on an empty database set `ATLAS_PROD_FLAGS="--target=<instance id>"` in `.env` for the first
+start.
 
 **Infrastructure services:**
 

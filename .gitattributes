@@ -1,0 +1,4 @@
+# Mounted into or copied to Linux containers; must keep LF on Windows checkouts
+infrastructure/cron/run-job text eol=lf
+infrastructure/cron/entrypoint.sh text eol=lf
+infrastructure/cron/jobs.crontab text eol=lf
