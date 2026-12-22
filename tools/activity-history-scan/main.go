@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"raidhub/lib/database/postgres"
 	"raidhub/lib/messaging/publishing"
+	"raidhub/lib/messaging/rabbit"
 	"raidhub/lib/messaging/routing"
 	"raidhub/lib/utils/logging"
 )
@@ -20,23 +21,30 @@ const (
 
 	versionMaster  = 4  // definitions.version_definition
 	versionContest = 32 // counts only before the dungeon's contest_end
+
+	// Players with at least this many full clears (player.fresh_clears) are queued before everyone else.
+	topFullClears = 20
 )
 
-var numProfiles = flag.Int("limit", 2_500, "number of players to queue for a full history crawl")
+var (
+	numProfiles = flag.Int("limit", 2_500, "number of players to queue for a full history crawl")
+	onlyIfBelow = flag.Int("only-if-below", 0, "skip the scan unless the activity_history_crawl queue holds fewer than this many messages (0 = always scan)")
+)
 
-// Players due for a history crawl, most valuable first: anyone with a verified notable dungeon completion (a
+// Players due for a history crawl, most valuable first: players with at least topFullClears full clears, then
+// anyone with a verified notable dungeon completion (a
 // fresh full clear, a Master or in-window Contest clear, or a lowman of at most 2 players that was not a
 // checkpoint run; fresh IS NULL, pre-Haunted, still counts; blacklisted runs never count) ahead of players who
 // only have checkpoint or casual runs, then by search score. Checkpoint lowmans are excluded because most are
 // solo checkpoint farms, the casual play this ordering is meant to put last. Candidates are the top
 // topXProfiles by search score, as before. On-demand profile lookups do not go through this scan.
 var scanQuery = fmt.Sprintf(`WITH candidates AS (
-		SELECT membership_id, _search_score FROM player
+		SELECT membership_id, _search_score, fresh_clears FROM player
 		WHERE history_last_crawled IS NULL OR history_last_crawled < NOW() - INTERVAL '%s'
 		ORDER BY _search_score DESC
 		LIMIT $1
 	), ranked AS (
-		SELECT c.membership_id, c._search_score, EXISTS (
+		SELECT c.membership_id, c._search_score, c.fresh_clears >= %d AS top_full_clears, EXISTS (
 			SELECT 1
 			FROM instance_player ip
 			JOIN instance i ON i.instance_id = ip.instance_id
@@ -54,9 +62,9 @@ var scanQuery = fmt.Sprintf(`WITH candidates AS (
 		) AS notable
 		FROM candidates c
 	)
-	SELECT membership_id, notable FROM ranked
-	ORDER BY notable DESC, _search_score DESC
-	LIMIT $2`, lastCrawledThreshold, versionMaster, versionContest)
+	SELECT membership_id, notable OR top_full_clears FROM ranked
+	ORDER BY top_full_clears DESC, notable DESC, _search_score DESC
+	LIMIT $2`, lastCrawledThreshold, topFullClears, versionMaster, versionContest)
 
 func main() {
 	logging.ParseFlags()
@@ -73,6 +81,20 @@ func main() {
 	// Both clients connect asynchronously in init(); using them before then dereferences a nil handle.
 	postgres.Wait()
 	publishing.Wait()
+
+	if *onlyIfBelow > 0 {
+		depth, err := historyQueueDepth()
+		if err != nil {
+			logger.Fatal("ERROR_READING_HISTORY_QUEUE_DEPTH", err, nil)
+		}
+		if depth >= *onlyIfBelow {
+			logger.Info("ACTIVITY_HISTORY_SCAN_SKIPPED", map[string]any{
+				"queue_depth":   depth,
+				"only_if_below": *onlyIfBelow,
+			})
+			return
+		}
+	}
 
 	logger.Debug("QUERYING_PLAYERS_TO_SCAN", map[string]any{})
 	rows, err := postgres.DB.QueryContext(ctx, scanQuery, topXProfiles, *numProfiles)
@@ -111,4 +133,20 @@ func main() {
 		"queued_players":         count,
 		"queued_notable_players": notableCount,
 	})
+}
+
+// historyQueueDepth reads the activity_history_crawl message count with a passive declare, which neither creates
+// nor changes the queue.
+func historyQueueDepth() (int, error) {
+	rabbit.Wait()
+	ch, err := rabbit.Conn.Channel()
+	if err != nil {
+		return 0, err
+	}
+	defer ch.Close()
+	q, err := ch.QueueDeclarePassive(routing.ActivityCrawl, true, false, false, false, nil)
+	if err != nil {
+		return 0, err
+	}
+	return q.Messages, nil
 }

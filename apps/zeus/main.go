@@ -36,6 +36,7 @@ var (
 	ipv6interface = flag.String("interface", DEFAULT_INTERFACE, "ipv6 interface")
 	ipv6n         = flag.Int("v6_n", 16, "number of sequential ipv6 addresses")
 	bulkStatsRps  = flag.Float64("bulk-stats-rps", 0, "per-IP cap for stats.bungie.net requests without realtime priority (0 = no cap); realtime (Atlas) keeps the rest of the 40/s")
+	bulkWwwRps    = flag.Float64("bulk-www-rps", 0, "per-IP cap for www.bungie.net requests without realtime priority (0 = no cap); realtime (profile lookups) keeps the rest")
 	securityKey   = ""
 	logger        = logging.NewLogger("zeus")
 )
@@ -46,8 +47,9 @@ type transport struct {
 	rt      []http.RoundTripper
 	statsRl []*rate.Limiter
 	wwwRl   []*rate.Limiter
-	// statsBulkRl[i] caps bulk stats traffic on IP i (nil entries or an empty slice: no cap)
+	// statsBulkRl[i] / wwwBulkRl[i] cap bulk traffic on IP i (an empty slice: no cap)
 	statsBulkRl []*rate.Limiter
+	wwwBulkRl   []*rate.Limiter
 }
 
 var proxyTransport = &transport{}
@@ -143,14 +145,20 @@ func main() {
 		})
 	}
 
-	if limiter := newBulkStatsLimiter(*bulkStatsRps); limiter != nil {
+	if newBulkLimiter(*bulkStatsRps) != nil {
 		for range proxyTransport.statsRl {
-			proxyTransport.statsBulkRl = append(proxyTransport.statsBulkRl, newBulkStatsLimiter(*bulkStatsRps))
+			proxyTransport.statsBulkRl = append(proxyTransport.statsBulkRl, newBulkLimiter(*bulkStatsRps))
 		}
-		logger.Info("BULK_STATS_CAP_ENABLED", map[string]any{
-			"bulk_rps_per_ip":          *bulkStatsRps,
-			"stats_rps_per_ip":         40,
-			"realtime_reserved_rps":    40 - *bulkStatsRps,
+	}
+	if newBulkLimiter(*bulkWwwRps) != nil {
+		for range proxyTransport.wwwRl {
+			proxyTransport.wwwBulkRl = append(proxyTransport.wwwBulkRl, newBulkLimiter(*bulkWwwRps))
+		}
+	}
+	if *bulkStatsRps > 0 || *bulkWwwRps > 0 {
+		logger.Info("BULK_CAPS_ENABLED", map[string]any{
+			"bulk_stats_rps_per_ip":    *bulkStatsRps,
+			"bulk_www_rps_per_ip":      *bulkWwwRps,
 			"realtime_priority_header": "X-Zeus-Priority: realtime",
 		})
 	}
@@ -241,6 +249,9 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 			// In production, round robin through rate limiters
 			rl = t.wwwRl[n%int64(len(t.wwwRl))]
 		}
+		if len(t.wwwBulkRl) > 0 {
+			bulkRl = t.wwwBulkRl[n%int64(len(t.wwwBulkRl))]
+		}
 	}
 
 	// Forward API key if security key is provided
@@ -259,14 +270,8 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 
 	// Measure rate limiter wait time
 	rateLimiterStart := time.Now()
-	if endpointType == "stats" {
-		if err := waitStatsLimiters(r.Context(), priority, bulkRl, rl); err != nil {
-			return nil, err // context canceled or deadline exceeded
-		}
-	} else if rl != nil {
-		if err := rl.Wait(r.Context()); err != nil {
-			return nil, err // context canceled or deadline exceeded
-		}
+	if err := waitLimiters(r.Context(), priority, bulkRl, rl); err != nil {
+		return nil, err // context canceled or deadline exceeded
 	}
 	rateLimiterWait = time.Since(rateLimiterStart)
 

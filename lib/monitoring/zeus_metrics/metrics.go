@@ -35,14 +35,24 @@ var RateLimiterWaitTime = prometheus.NewHistogramVec(
 	[]string{ZEUS_ENDPOINT_TYPE_DIMENSION},
 )
 
-// StatsRequestsByPriority counts stats.bungie.net requests by priority class ("realtime" for Atlas, "bulk" for
-// everything else), so the --bulk-stats-rps split is observable.
-var StatsRequestsByPriority = prometheus.NewCounterVec(
+// RequestsByPriority counts requests by endpoint and priority class ("realtime" for Atlas and profile lookups,
+// "bulk" for everything else), so the --bulk-stats-rps / --bulk-www-rps split is observable.
+var RequestsByPriority = prometheus.NewCounterVec(
 	prometheus.CounterOpts{
-		Name: "zeus_stats_requests_by_priority_total",
-		Help: "stats.bungie.net requests proxied by Zeus, by priority class",
+		Name: "zeus_requests_by_priority_total",
+		Help: "Requests proxied by Zeus, by endpoint type and priority class",
 	},
-	[]string{"priority", ZEUS_STATUS_DIMENSION},
+	[]string{ZEUS_ENDPOINT_TYPE_DIMENSION, "priority", ZEUS_STATUS_DIMENSION},
+)
+
+// RateLimiterWaitByPriority is the rate limiter wait by endpoint and priority class.
+var RateLimiterWaitByPriority = prometheus.NewHistogramVec(
+	prometheus.HistogramOpts{
+		Name:    "zeus_rate_limiter_wait_by_priority_ms",
+		Help:    "Time spent waiting on rate limiters in milliseconds, by endpoint type and priority class",
+		Buckets: []float64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000},
+	},
+	[]string{ZEUS_ENDPOINT_TYPE_DIMENSION, "priority"},
 )
 
 // Register registers all Zeus-specific metrics with Prometheus
@@ -50,5 +60,6 @@ func Register() {
 	prometheus.MustRegister(RequestCount)
 	prometheus.MustRegister(RequestDuration)
 	prometheus.MustRegister(RateLimiterWaitTime)
-	prometheus.MustRegister(StatsRequestsByPriority)
+	prometheus.MustRegister(RequestsByPriority)
+	prometheus.MustRegister(RateLimiterWaitByPriority)
 }

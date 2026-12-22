@@ -127,8 +127,12 @@ func getInternal[T any](ctx context.Context, c *BungieClient, url string, operat
 		return makeNonStandardHttpResult[T](0), err
 	}
 	req.Header.Set("X-API-KEY", c.apiKey)
-	if c.priority != "" {
-		req.Header.Set(zeus.PriorityHeader, c.priority)
+	priority := c.priority
+	if p := zeus.PriorityFrom(ctx); p != "" {
+		priority = p
+	}
+	if priority != "" {
+		req.Header.Set(zeus.PriorityHeader, priority)
 	}
 
 	resp, err := c.httpClient.Do(req)

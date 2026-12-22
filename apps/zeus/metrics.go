@@ -23,9 +23,8 @@ func metricsWorker() {
 
 	for event := range metricsChan {
 		zeus_metrics.RequestCount.WithLabelValues(event.endpointType, event.status).Inc()
-		if event.endpointType == "stats" {
-			zeus_metrics.StatsRequestsByPriority.WithLabelValues(event.priority, event.status).Inc()
-		}
+		zeus_metrics.RequestsByPriority.WithLabelValues(event.endpointType, event.priority, event.status).Inc()
+		zeus_metrics.RateLimiterWaitByPriority.WithLabelValues(event.endpointType, event.priority).Observe(float64(event.rateLimiterWait.Milliseconds()))
 		zeus_metrics.RequestDuration.WithLabelValues(event.endpointType).Observe(float64(event.duration.Milliseconds()))
 		zeus_metrics.RateLimiterWaitTime.WithLabelValues(event.endpointType).Observe(float64(event.rateLimiterWait.Milliseconds()))
 	}

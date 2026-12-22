@@ -12,6 +12,11 @@ import (
 	"raidhub/lib/web/bungie"
 )
 
+// BackfillHistorySince is the oldest run start the background history crawl queues for PGCR fetching: the
+// Season of the Haunted launch reset, from which activityWasStartedFromBeginning makes full clears verifiable
+// (CLAUDE.md, D1). Older history rows are skipped and paging stops at them.
+var BackfillHistorySince = time.Date(2022, time.May, 24, 17, 0, 0, 0, time.UTC)
+
 type historyPass struct {
 	mode int
 	keep bungie.HistoryFilter
@@ -97,7 +102,7 @@ func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
 		go func(characterId int64) {
 			defer wg.Done()
 			for _, pass := range passes {
-				result := bungie.Client.GetActivityHistoryInChannel(ctx, membershipType, membershipId, characterId, 5, pass.mode, pass.keep, instanceIds)
+				result := bungie.Client.GetActivityHistoryInChannel(ctx, membershipType, membershipId, characterId, 5, pass.mode, pass.keep, BackfillHistorySince, instanceIds)
 
 				if result.Error != nil {
 					logger.Warn("ACTIVITY_HISTORY_FETCH_ERROR", result.Error, map[string]any{

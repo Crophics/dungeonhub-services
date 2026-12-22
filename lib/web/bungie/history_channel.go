@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"raidhub/lib/utils/logging"
 	"sync"
+	"time"
 )
 
 // Bungie API logging constants
@@ -23,16 +24,39 @@ type ActivityHistoryResult struct {
 // HistoryFilter decides whether a history row is sent to the output channel. nil keeps every row.
 type HistoryFilter func(activity DestinyHistoricalStatsPeriodGroup) bool
 
-// GetActivityHistoryInChannel fetches a character's activity history for one activity mode and sends the instance IDs
-// of rows accepted by keep to the output channel.
-// Returns an ActivityHistoryResult indicating if a privacy error occurred.
-func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membershipType int, membershipId int64, characterId int64, concurrentPages int, mode int, keep HistoryFilter, out chan int64) ActivityHistoryResult {
-	send := func(activities []DestinyHistoricalStatsPeriodGroup) {
-		for _, activity := range activities {
-			if keep == nil || keep(activity) {
-				out <- activity.ActivityDetails.InstanceId
+// selectHistoryRows returns the instance IDs of rows accepted by keep that started at or after since (zero since:
+// no cutoff), and whether the page reached rows older than since. History pages are newest first, so once a page
+// reaches the cutoff no later page can contain newer rows.
+func selectHistoryRows(activities []DestinyHistoricalStatsPeriodGroup, keep HistoryFilter, since time.Time) ([]int64, bool) {
+	ids := make([]int64, 0, len(activities))
+	reachedCutoff := false
+	for _, activity := range activities {
+		if !since.IsZero() {
+			started, err := time.Parse(time.RFC3339, activity.Period)
+			if err == nil && started.Before(since) {
+				reachedCutoff = true
+				continue
 			}
 		}
+		if keep == nil || keep(activity) {
+			ids = append(ids, activity.ActivityDetails.InstanceId)
+		}
+	}
+	return ids, reachedCutoff
+}
+
+// GetActivityHistoryInChannel fetches a character's activity history for one activity mode and sends the instance IDs
+// of rows accepted by keep to the output channel. A non-zero since skips rows that started before it and stops
+// paging at the first page that reaches it.
+// Returns an ActivityHistoryResult indicating if a privacy error occurred.
+func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membershipType int, membershipId int64, characterId int64, concurrentPages int, mode int, keep HistoryFilter, since time.Time, out chan int64) ActivityHistoryResult {
+	// send forwards a page's accepted rows and reports whether the page reached the cutoff
+	send := func(activities []DestinyHistoricalStatsPeriodGroup) bool {
+		ids, reachedCutoff := selectHistoryRows(activities, keep, since)
+		for _, id := range ids {
+			out <- id
+		}
+		return reachedCutoff
 	}
 
 	// Fetch first page to check for privacy errors
@@ -45,8 +69,10 @@ func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membersh
 		return ActivityHistoryResult{Error: fmt.Errorf("failed to fetch first page of activity history: %s [%d]", result.BungieErrorStatus, result.BungieErrorCode)}
 	}
 
-	// Send first page activities
-	send(result.Data.Activities)
+	// Send first page activities; stop here if the cutoff is already reached
+	if send(result.Data.Activities) {
+		return ActivityHistoryResult{}
+	}
 
 	// Fetch remaining pages concurrently
 	pageChan := make(chan int, concurrentPages)
@@ -78,8 +104,14 @@ func (c *BungieClient) GetActivityHistoryInChannel(ctx context.Context, membersh
 						return
 					}
 
-					// Send activities to output channel
-					send(result.Data.Activities)
+					// Send activities to output channel; stop paging once the cutoff is reached
+					if send(result.Data.Activities) {
+						select {
+						case done <- true:
+						default:
+						}
+						return
+					}
 				case <-done:
 					return
 				}

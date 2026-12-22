@@ -1,6 +1,7 @@
 package queueworkers
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"raidhub/lib/messaging/routing"
 	"raidhub/lib/services/player"
 	"raidhub/lib/utils/logging"
+	"raidhub/lib/web/zeus"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -59,11 +61,21 @@ func PlayerCrawlPriorityTopic() processing.Topic {
 		BungieSystemDeps:      []string{"Destiny2", "D2Profiles", "Activities"},
 		MaxRetryCount:         0,
 		RetryDelay:            processing.ExponentialRetryDelay(5 * time.Minute),
-	}, processPlayerCrawl)
+	}, processPlayerCrawlPriority)
+}
+
+// processPlayerCrawlPriority handles on-demand lookups: the same work as processPlayerCrawl, with every Bungie
+// request marked realtime so Zeus serves it ahead of bulk refreshes.
+func processPlayerCrawlPriority(worker processing.WorkerInterface, message amqp.Delivery) error {
+	return handlePlayerCrawl(worker, message, zeus.WithPriority(worker.Context(), zeus.PriorityRealtime))
 }
 
 // processPlayerCrawl handles player crawl messages
 func processPlayerCrawl(worker processing.WorkerInterface, message amqp.Delivery) error {
+	return handlePlayerCrawl(worker, message, worker.Context())
+}
+
+func handlePlayerCrawl(worker processing.WorkerInterface, message amqp.Delivery, ctx context.Context) error {
 	membershipId, err := processing.ParseInt64(worker, message.Body)
 	if err != nil {
 		return err
@@ -83,7 +95,7 @@ func processPlayerCrawl(worker processing.WorkerInterface, message amqp.Delivery
 	}
 	worker.Debug("PROCESSING_PLAYER_CRAWL", fields)
 
-	wasUpdated, err := player.Crawl(worker.Context(), membershipId)
+	wasUpdated, err := player.Crawl(ctx, membershipId)
 	if err != nil {
 		worker.Warn("PLAYER_CRAWL_ERROR", err, map[string]any{
 			logging.MEMBERSHIP_ID: membershipId,

@@ -25,17 +25,17 @@ func takePriority(r *http.Request) string {
 	return priorityBulk
 }
 
-// newBulkStatsLimiter caps bulk stats.bungie.net traffic per IP at rps; nil (no cap) when rps <= 0.
-func newBulkStatsLimiter(rps float64) *rate.Limiter {
+// newBulkLimiter caps bulk traffic to one Bungie host per IP at rps; nil (no cap) when rps <= 0.
+func newBulkLimiter(rps float64) *rate.Limiter {
 	if rps <= 0 {
 		return nil
 	}
 	return rate.NewLimiter(rate.Limit(rps), int(math.Max(1, math.Ceil(rps))))
 }
 
-// waitStatsLimiters admits a stats request. Bulk requests pass the bulk cap first and then the shared per-IP
-// limiter; realtime requests only the shared one, so they keep at least (shared - bulk) of the budget.
-func waitStatsLimiters(ctx context.Context, priority string, bulk, shared *rate.Limiter) error {
+// waitLimiters admits a request. Bulk requests pass the bulk cap first and then the shared per-IP limiter;
+// realtime requests only the shared one, so they keep at least (shared - bulk) of the budget and rarely queue.
+func waitLimiters(ctx context.Context, priority string, bulk, shared *rate.Limiter) error {
 	if priority != priorityRealtime && bulk != nil {
 		if err := bulk.Wait(ctx); err != nil {
 			return err

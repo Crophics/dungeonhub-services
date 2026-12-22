@@ -37,19 +37,19 @@ func TestBulkCapDoesNotDelayRealtime(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 
-	if err := waitStatsLimiters(ctx, priorityRealtime, bulk, shared); err != nil {
+	if err := waitLimiters(ctx, priorityRealtime, bulk, shared); err != nil {
 		t.Fatalf("realtime request waited on the bulk cap: %v", err)
 	}
-	if err := waitStatsLimiters(ctx, priorityBulk, bulk, shared); err == nil {
+	if err := waitLimiters(ctx, priorityBulk, bulk, shared); err == nil {
 		t.Fatal("bulk request passed an exhausted bulk cap")
 	}
 }
 
 func TestNoBulkCapByDefault(t *testing.T) {
-	if newBulkStatsLimiter(0) != nil {
+	if newBulkLimiter(0) != nil {
 		t.Fatal("--bulk-stats-rps 0 must keep the previous behaviour (no cap)")
 	}
-	if l := newBulkStatsLimiter(22); l == nil || l.Limit() != 22 || l.Burst() != 22 {
+	if l := newBulkLimiter(22); l == nil || l.Limit() != 22 || l.Burst() != 22 {
 		t.Fatalf("limiter = %+v, want 22/s burst 22", l)
 	}
 }
