@@ -26,14 +26,16 @@ CREATE SCHEMA IF NOT EXISTS "flagging";
 CREATE SCHEMA IF NOT EXISTS "cache";
 CREATE SCHEMA IF NOT EXISTS "subscriptions";
 
--- Create readonly user (ignore if already exists) - hardcoded as readonly with password 'password'
+-- Create readonly user (ignore if already exists), with the password from POSTGRES_READONLY_PASSWORD
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'readonly') THEN
-        CREATE USER readonly WITH PASSWORD 'password';
+        CREATE USER readonly;
     END IF;
 END
 $$;
+\set readonly_password `echo "$POSTGRES_READONLY_PASSWORD"`
+ALTER USER readonly WITH PASSWORD :'readonly_password';
 
 -- Grant readonly permissions to readonly user
 GRANT CONNECT ON DATABASE raidhub TO readonly;

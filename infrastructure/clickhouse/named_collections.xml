@@ -6,7 +6,7 @@
             <host>postgres</host>
             <port>5432</port>
             <user>readonly</user>
-            <password>password</password>
+            <password from_env="POSTGRES_READONLY_PASSWORD"/>
             <database>raidhub</database>
         </postgres_creds>
     </named_collections>

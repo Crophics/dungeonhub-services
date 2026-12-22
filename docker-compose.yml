@@ -1,5 +1,7 @@
 name: raidhub
 
+# Ports are published on 127.0.0.1 only, so other devices cannot reach them. BIND_ADDRESS (Services/.env) changes that.
+
 x-host-env: &host-env
   environment:
     # these are the service names for the docker compose services
@@ -64,7 +66,7 @@ services:
     # capacity for Atlas (realtime) over backfills. The default keeps a single shared limiter.
     command: ${ZEUS_FLAGS:---bulk-stats-rps=0}
     ports:
-      - "${ZEUS_PORT:-7777}:7777"
+      - "${BIND_ADDRESS:-127.0.0.1}:${ZEUS_PORT:-7777}:7777"
 
   hermes:
     <<: *app-services
@@ -87,7 +89,7 @@ services:
       context: .
       dockerfile: infrastructure/cron/Dockerfile
     ports:
-      - "${CRON_MANAGER_PORT:-8008}:8008"
+      - "${BIND_ADDRESS:-127.0.0.1}:${CRON_MANAGER_PORT:-8008}:8008"
     volumes:
       # Mount .env file for binaries to load
       - ./.env:/RaidHub/.env:ro
@@ -116,11 +118,13 @@ services:
     # ("could not resize shared memory segment ... No space left on device")
     shm_size: "1gb"
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     environment:
       POSTGRES_DB: "${POSTGRES_DB:-raidhub}"
       POSTGRES_USER: "${POSTGRES_USER:-dev}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-password}"
+      # Only read when the database is first created, like POSTGRES_PASSWORD
+      POSTGRES_READONLY_PASSWORD: "${POSTGRES_READONLY_PASSWORD:-password}"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -137,8 +141,8 @@ services:
       RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:-password}"
       RABBITMQ_DEFINITIONS_FILE: /etc/rabbitmq/definitions.json
     ports:
-      - "${RABBITMQ_PORT:-5672}:5672" # AMQP
-      - "${RABBITMQ_UI_PORT:-15672}:15672" # Management UI
+      - "${BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_PORT:-5672}:5672" # AMQP
+      - "${BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_UI_PORT:-15672}:15672" # Management UI
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
       - ./infrastructure/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
@@ -152,7 +156,7 @@ services:
       context: ./infrastructure/redis
       dockerfile: Dockerfile
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${BIND_ADDRESS:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     stop_grace_period: 10s
@@ -161,11 +165,13 @@ services:
   clickhouse:
     image: clickhouse/clickhouse-server:24.9.1
     ports:
-      - "${CLICKHOUSE_PORT:-9000}:9000" # Native
-      - "${CLICKHOUSE_HTTP_PORT:-8123}:8123" # HTTP
+      - "${BIND_ADDRESS:-127.0.0.1}:${CLICKHOUSE_PORT:-9000}:9000" # Native
+      - "${BIND_ADDRESS:-127.0.0.1}:${CLICKHOUSE_HTTP_PORT:-8123}:8123" # HTTP
     environment:
       CLICKHOUSE_USER: "default"
-      CLICKHOUSE_PASSWORD: ""
+      CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:-}"
+      # ClickHouse reads Postgres as the readonly user (named_collections.xml)
+      POSTGRES_READONLY_PASSWORD: "${POSTGRES_READONLY_PASSWORD:-password}"
       CLICKHOUSE_DB: "default"
     volumes:
       # Data
@@ -181,7 +187,7 @@ services:
   prometheus:
     image: prom/prometheus
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - prometheus_data:/prometheus
       - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -193,7 +199,7 @@ services:
     image: grafana/loki:2.9.6
     command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
     ports:
-      - "${LOKI_PORT:-3100}:3100"
+      - "${BIND_ADDRESS:-127.0.0.1}:${LOKI_PORT:-3100}:3100"
     volumes:
       - loki_data:/loki
       - ./infrastructure/loki/loki.yml:/etc/loki/loki.yml:ro
@@ -214,10 +220,11 @@ services:
   grafana:
     image: grafana/grafana:11.2.0
     ports:
-      - "${GRAFANA_PORT:-3003}:3000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${GRAFANA_PORT:-3003}:3000"
     environment:
-      - GF_SECURITY_ADMIN_USER="dev"
-      - GF_SECURITY_ADMIN_PASSWORD="password"
+      # Only read when Grafana's own database is first created
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-dev}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-password}"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infrastructure/grafana:/etc/grafana/provisioning:ro
