@@ -20,8 +20,8 @@ func PgcrCrawlTopic() processing.Topic {
 	return processing.NewTopic(processing.TopicConfig{
 		QueueName:          routing.PGCRCrawl,
 		MinWorkers:         1,
-		MaxWorkers:         20,
-		DesiredWorkers:     2,
+		MaxWorkers:         60, // history backfills queue thousands of runs per player
+		DesiredWorkers:     30, // start near Zeus's stats budget instead of scaling up from 2 (+1 per 5-10 min)
 		KeepInReady:        true,
 		PrefetchCount:      1,
 		ScaleUpThreshold:   100,
