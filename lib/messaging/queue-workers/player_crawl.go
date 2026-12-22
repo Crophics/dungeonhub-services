@@ -20,7 +20,7 @@ func PlayerCrawlTopic() processing.Topic {
 	return processing.NewTopic(processing.TopicConfig{
 		QueueName:             routing.PlayerCrawl,
 		MinWorkers:            5,
-		MaxWorkers:            70,
+		MaxWorkers:            30, // all bulk www queues together must wait well under the 15s client timeout at --bulk-www-rps
 		DesiredWorkers:        20,
 		KeepInReady:           true,
 		PrefetchCount:         1,
@@ -67,15 +67,15 @@ func PlayerCrawlPriorityTopic() processing.Topic {
 // processPlayerCrawlPriority handles on-demand lookups: the same work as processPlayerCrawl, with every Bungie
 // request marked realtime so Zeus serves it ahead of bulk refreshes.
 func processPlayerCrawlPriority(worker processing.WorkerInterface, message amqp.Delivery) error {
-	return handlePlayerCrawl(worker, message, zeus.WithPriority(worker.Context(), zeus.PriorityRealtime))
+	return handlePlayerCrawl(worker, message, zeus.WithPriority(worker.Context(), zeus.PriorityRealtime), player.OnDemandMaxAge)
 }
 
 // processPlayerCrawl handles player crawl messages
 func processPlayerCrawl(worker processing.WorkerInterface, message amqp.Delivery) error {
-	return handlePlayerCrawl(worker, message, worker.Context())
+	return handlePlayerCrawl(worker, message, worker.Context(), player.BulkMaxAge)
 }
 
-func handlePlayerCrawl(worker processing.WorkerInterface, message amqp.Delivery, ctx context.Context) error {
+func handlePlayerCrawl(worker processing.WorkerInterface, message amqp.Delivery, ctx context.Context, maxAge time.Duration) error {
 	membershipId, err := processing.ParseInt64(worker, message.Body)
 	if err != nil {
 		return err
@@ -95,7 +95,7 @@ func handlePlayerCrawl(worker processing.WorkerInterface, message amqp.Delivery,
 	}
 	worker.Debug("PROCESSING_PLAYER_CRAWL", fields)
 
-	wasUpdated, err := player.Crawl(ctx, membershipId)
+	wasUpdated, err := player.Crawl(ctx, membershipId, maxAge)
 	if err != nil {
 		worker.Warn("PLAYER_CRAWL_ERROR", err, map[string]any{
 			logging.MEMBERSHIP_ID: membershipId,

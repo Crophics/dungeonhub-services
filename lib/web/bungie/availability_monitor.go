@@ -7,6 +7,7 @@ import (
 
 	"raidhub/lib/utils"
 	"raidhub/lib/utils/logging"
+	"raidhub/lib/web/zeus"
 )
 
 var (
@@ -128,7 +129,8 @@ func (gm *globalAPIMonitor) updateAllSystems() {
 	gm.updateMutex.Lock()
 	defer gm.updateMutex.Unlock()
 
-	result, err := Client.GetCommonSettings(context.Background())
+	// Realtime: every worker waits for this check at startup, and on the bulk lane it times out while the lane is full.
+	result, err := Client.GetCommonSettings(zeus.WithPriority(context.Background(), zeus.PriorityRealtime))
 	if err != nil {
 		globalMonitorLogger.Error("BUNGIE_SETTINGS_CHECK_ERROR", err, map[string]any{
 			logging.BUNGIE_ERROR_CODE: result.BungieErrorCode,

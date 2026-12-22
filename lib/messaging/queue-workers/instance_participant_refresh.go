@@ -19,7 +19,7 @@ func InstanceParticipantRefreshTopic() processing.Topic {
 	return processing.NewTopic(processing.TopicConfig{
 		QueueName:          routing.InstanceParticipantRefresh,
 		MinWorkers:         4,
-		MaxWorkers:         32,
+		MaxWorkers:         12, // see player_crawl: bulk www workers share one capped lane
 		DesiredWorkers:     6,
 		KeepInReady:        true,
 		PrefetchCount:      1,

@@ -5,7 +5,21 @@ import (
 
 	"raidhub/lib/database/clickhouse"
 	"raidhub/lib/dto"
+
+	ch "github.com/ClickHouse/clickhouse-go/v2"
 )
+
+// insertSettings lets ClickHouse collect about a second of runs into one insert (one part per table and view
+// instead of one per run, which rewrote the whole table's parts constantly). The single instance_store worker does
+// not wait for that write, so a ClickHouse crash or failed flush can lose up to a second of analytics rows; Postgres
+// is the source of truth and is unaffected. Failed flushes are listed in system.asynchronous_insert_log.
+var insertSettings = ch.Settings{
+	"flatten_nested":                         0,
+	"async_insert":                           1,
+	"wait_for_async_insert":                  0,
+	"async_insert_use_adaptive_busy_timeout": 0,
+	"async_insert_busy_timeout_max_ms":       1000,
+}
 
 // StoreToClickHouse stores the instance data to ClickHouse as one row per instance
 // with the players Nested column populated. Materialized views (e.g. weapon_meta_by_hour_mv)
@@ -17,7 +31,7 @@ import (
 // batch.Append with "expected N arguments, got M".
 func StoreToClickHouse(inst *dto.Instance) error {
 	conn := clickhouse.DB
-	ctx := context.Background()
+	ctx := ch.Context(context.Background(), ch.WithSettings(insertSettings))
 
 	fresh := uint8(2) // 2 = unknown/nil, 1 = true, 0 = false
 	if inst.Fresh != nil {

@@ -63,7 +63,7 @@ func UpdateActivityHistoryPriority(ctx context.Context, membershipId int64) erro
 		return err
 	}
 	if p == nil || p.MembershipType == nil {
-		if _, err := Crawl(ctx, membershipId); err != nil {
+		if _, err := Crawl(ctx, membershipId, OnDemandMaxAge); err != nil {
 			return err
 		}
 	}

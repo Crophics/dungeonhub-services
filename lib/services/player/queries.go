@@ -81,9 +81,10 @@ func CreateOrUpdatePlayer(p *Player) (*Player, bool, error) {
 			bungie_global_display_name_code,
 			last_seen,
 			first_seen,
+			last_crawled,
 			updated_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
 		ON CONFLICT (membership_id) 
 		DO UPDATE SET 
 			membership_type = COALESCE(EXCLUDED.membership_type, player.membership_type),
@@ -93,6 +94,7 @@ func CreateOrUpdatePlayer(p *Player) (*Player, bool, error) {
 			bungie_global_display_name_code = COALESCE(EXCLUDED.bungie_global_display_name_code, player.bungie_global_display_name_code),
 			last_seen = GREATEST(player.last_seen, EXCLUDED.last_seen),
 			first_seen = LEAST(player.first_seen, EXCLUDED.first_seen),
+			last_crawled = NOW(),
 			updated_at = NOW()
 		RETURNING 
 			membership_id,

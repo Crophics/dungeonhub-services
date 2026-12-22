@@ -13,8 +13,15 @@ import (
 
 const NO_PLAYER_PROFILE_DATA = "NO_PLAYER_PROFILE_DATA"
 
+const (
+	// OnDemandMaxAge applies to lookups for a player somebody is waiting for
+	OnDemandMaxAge = 1 * time.Hour
+	// BulkMaxAge applies to the backlog, which queues the same player once per first clear and unnamed appearance
+	BulkMaxAge = 7 * 24 * time.Hour
+)
+
 // Crawl fetches and processes player data
-func Crawl(ctx context.Context, membershipId int64) (bool, error) {
+func Crawl(ctx context.Context, membershipId int64, maxAge time.Duration) (bool, error) {
 	// Get player from database
 	p, err := GetPlayer(membershipId)
 	if err != nil {
@@ -25,7 +32,7 @@ func Crawl(ctx context.Context, membershipId int64) (bool, error) {
 	}
 
 	// If player doesn't exist or needs update, fetch from Bungie API
-	if p != nil && !(needsUpdate(*p)) {
+	if p != nil && !needsUpdate(*p, maxAge) {
 		return false, nil
 	}
 	logger.Debug("PLAYER_CRAWL_START", map[string]any{
@@ -208,10 +215,10 @@ func getFirstSeenAndPrivacy(ctx context.Context, membershipType int, membershipI
 }
 
 // needsUpdate checks if player data needs to be refreshed
-func needsUpdate(p Player) bool {
-	// Update if never crawled or last crawled more than an hour ago
+func needsUpdate(p Player, maxAge time.Duration) bool {
+	// Update if never crawled or last crawled more than maxAge ago
 	needs := p.LastCrawled.IsZero() ||
-		time.Since(p.LastCrawled) > 1*time.Hour
+		time.Since(p.LastCrawled) > maxAge
 	if needs {
 		logger.Debug("PLAYER_NEEDS_UPDATE", map[string]any{
 			logging.MEMBERSHIP_ID: p.MembershipId,

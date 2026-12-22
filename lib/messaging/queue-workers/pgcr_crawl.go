@@ -2,6 +2,7 @@ package queueworkers
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"raidhub/lib/messaging/messages"
@@ -71,6 +72,16 @@ func processPgcrCrawlPriority(worker processing.WorkerInterface, message amqp.De
 	return handlePgcrCrawl(worker, message, zeus.WithPriority(worker.Context(), zeus.PriorityRealtime))
 }
 
+// transientPgcrError is a failed fetch that says nothing about the run itself, so the crawl must be retried.
+type transientPgcrError struct {
+	instanceId int64
+	result     pgcr_processing.PGCRResult
+}
+
+func (e *transientPgcrError) Error() string {
+	return fmt.Sprintf("pgcr %d not fetched (result %d), will retry", e.instanceId, e.result)
+}
+
 func handlePgcrCrawl(worker processing.WorkerInterface, message amqp.Delivery, ctx context.Context) error {
 	instanceId, err := processing.ParseInt64(worker, message.Body)
 	if err != nil {
@@ -136,13 +147,13 @@ func handlePgcrCrawl(worker processing.WorkerInterface, message amqp.Delivery, c
 		worker.Info("PGCR_PUBLISHED_TO_RETRY", map[string]any{logging.INSTANCE_ID: instanceId})
 		return nil
 
-	case pgcr_processing.SystemDisabled:
-		// System disabled - log but don't retry
-		worker.Warn("BUNGIE_SYSTEM_DISABLED", nil, map[string]any{logging.INSTANCE_ID: instanceId})
-		return nil
+	case pgcr_processing.SystemDisabled, pgcr_processing.RateLimited, pgcr_processing.ExternalError:
+		// Nothing is known about the run yet (maintenance, throttling, timeout, Zeus or Hermes restarting).
+		// Acking here would lose it, so return an error: the message goes back through the delayed exchange.
+		return &transientPgcrError{instanceId: instanceId, result: result}
 
-	case pgcr_processing.BadFormat, pgcr_processing.ExternalError:
-		// Malformed or external error - log but don't retry
+	case pgcr_processing.BadFormat:
+		// Malformed - log but don't retry
 		worker.Warn("PGCR_PROCESSING_ERROR", nil, map[string]any{
 			logging.INSTANCE_ID: instanceId,
 			"result":            result,

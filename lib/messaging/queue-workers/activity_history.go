@@ -17,7 +17,7 @@ func ActivityHistoryTopic() processing.Topic {
 	return processing.NewTopic(processing.TopicConfig{
 		QueueName:          routing.ActivityCrawl,
 		MinWorkers:         1,
-		MaxWorkers:         20,
+		MaxWorkers:         10, // see player_crawl: bulk www workers share one capped lane
 		DesiredWorkers:     3,
 		KeepInReady:        true,
 		PrefetchCount:      1,
