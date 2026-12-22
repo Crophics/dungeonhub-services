@@ -223,8 +223,8 @@ func GetPlayersNeedingHistoryUpdate(limit int) ([]int64, error) {
 	return membershipIds, rows.Err()
 }
 
-// GetPlayerCharacters retrieves all character IDs for a player from their profile
-// This function fetches character IDs from the Bungie API profile response
+// GetPlayerCharacters returns every character a player has or had. The profile lists only current characters; the
+// account's historical stats also list deleted ones, whose runs still belong to the player.
 func GetPlayerCharacters(ctx context.Context, membershipId int64) ([]Character, error) {
 	// Try to get membership type from database first
 	var knownType int
@@ -235,7 +235,7 @@ func GetPlayerCharacters(ctx context.Context, membershipId int64) ([]Character, 
 	}
 
 	// Use ResolveProfile to get the profile (handles membership type resolution efficiently)
-	_, result, err := bungie.ResolveProfile(ctx, membershipId, knownType)
+	resolvedType, result, err := bungie.ResolveProfile(ctx, membershipId, knownType)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve profile: %w", err)
 	}
@@ -248,18 +248,36 @@ func GetPlayerCharacters(ctx context.Context, membershipId int64) ([]Character, 
 		return []Character{}, nil
 	}
 
-	// Extract character IDs from profile
-	var characters []Character
-	for _, charIdStr := range profile.Profile.Data.CharacterIds {
-		charId, err := strconv.ParseInt(charIdStr, 10, 64)
-		if err != nil {
-			continue
-		}
-		characters = append(characters, Character{
-			MembershipId: membershipId,
-			CharacterID:  charId,
-		})
+	stats, err := bungie.Client.GetHistoricalStats(ctx, resolvedType, membershipId)
+	if err != nil && bungie.IsTransientError(stats.BungieErrorCode, stats.HttpStatusCode) {
+		return nil, fmt.Errorf("failed to list deleted characters: %w", err)
 	}
+	if err != nil || stats.Data == nil {
+		// Asking again gives the same answer, so read what the profile lists
+		logger.Warn("DELETED_CHARACTERS_UNKNOWN", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
+		return allCharacters(membershipId, profile.Profile.Data.CharacterIds, nil), nil
+	}
+	return allCharacters(membershipId, profile.Profile.Data.CharacterIds, stats.Data.Characters), nil
+}
 
-	return characters, nil
+// allCharacters returns each character once: the profile's current ones, then those only the account stats list.
+func allCharacters(membershipId int64, current []string, ever []bungie.DestinyHistoricalStatsPerCharacter) []Character {
+	characters := make([]Character, 0, len(current)+len(ever))
+	seen := make(map[int64]struct{}, len(current)+len(ever))
+	add := func(id int64) {
+		if _, ok := seen[id]; ok || id == 0 {
+			return
+		}
+		seen[id] = struct{}{}
+		characters = append(characters, Character{MembershipId: membershipId, CharacterID: id})
+	}
+	for _, value := range current {
+		if id, err := strconv.ParseInt(value, 10, 64); err == nil {
+			add(id)
+		}
+	}
+	for _, c := range ever {
+		add(c.CharacterId)
+	}
+	return characters
 }
