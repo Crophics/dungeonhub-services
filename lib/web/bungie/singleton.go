@@ -34,3 +34,10 @@ func init() {
 		apiKey:     env.BungieAPIKey,
 	}
 }
+
+// SetPriority tags every request this process sends through Zeus with a priority class (see lib/web/zeus).
+// Call it once at startup, before any requests: Atlas uses zeus.PriorityRealtime.
+func SetPriority(priority string) {
+	Client.priority = priority
+	PGCRClient.priority = priority
+}

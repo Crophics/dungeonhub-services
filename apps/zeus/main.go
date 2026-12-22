@@ -35,6 +35,7 @@ var (
 	dev           = flag.Bool("dev", false, "disable round robin for development (single transport)")
 	ipv6interface = flag.String("interface", DEFAULT_INTERFACE, "ipv6 interface")
 	ipv6n         = flag.Int("v6_n", 16, "number of sequential ipv6 addresses")
+	bulkStatsRps  = flag.Float64("bulk-stats-rps", 0, "per-IP cap for stats.bungie.net requests without realtime priority (0 = no cap); realtime (Atlas) keeps the rest of the 40/s")
 	securityKey   = ""
 	logger        = logging.NewLogger("zeus")
 )
@@ -45,6 +46,8 @@ type transport struct {
 	rt      []http.RoundTripper
 	statsRl []*rate.Limiter
 	wwwRl   []*rate.Limiter
+	// statsBulkRl[i] caps bulk stats traffic on IP i (nil entries or an empty slice: no cap)
+	statsBulkRl []*rate.Limiter
 }
 
 var proxyTransport = &transport{}
@@ -140,6 +143,18 @@ func main() {
 		})
 	}
 
+	if limiter := newBulkStatsLimiter(*bulkStatsRps); limiter != nil {
+		for range proxyTransport.statsRl {
+			proxyTransport.statsBulkRl = append(proxyTransport.statsBulkRl, newBulkStatsLimiter(*bulkStatsRps))
+		}
+		logger.Info("BULK_STATS_CAP_ENABLED", map[string]any{
+			"bulk_rps_per_ip":          *bulkStatsRps,
+			"stats_rps_per_ip":         40,
+			"realtime_reserved_rps":    40 - *bulkStatsRps,
+			"realtime_priority_header": "X-Zeus-Priority: realtime",
+		})
+	}
+
 	// Create a custom error logger that formats httputil errors properly
 	httputilLogger := log.New(&httputilLogWriter{logger: logger}, "[httputil] ", log.LstdFlags)
 
@@ -202,6 +217,8 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	var endpointType string
 	startTime := time.Now()
 	var rateLimiterWait time.Duration
+	var bulkRl *rate.Limiter
+	priority := takePriority(r)
 
 	if strings.Contains(r.URL.Path, "Destiny2/Stats/PostGameCarnageReport") {
 		n = atomic.AddInt64(&t.nS, 1)
@@ -211,6 +228,9 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 			// In dev mode, always use the first rate limiter (single transport)
 			// In production, round robin through rate limiters
 			rl = t.statsRl[n%int64(len(t.statsRl))]
+		}
+		if len(t.statsBulkRl) > 0 {
+			bulkRl = t.statsBulkRl[n%int64(len(t.statsBulkRl))]
 		}
 	} else {
 		n = atomic.AddInt64(&t.nW, 1)
@@ -238,14 +258,17 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 
 	// Measure rate limiter wait time
-	if rl != nil {
-		rateLimiterStart := time.Now()
-		if err := rl.Wait(r.Context()); err != nil {
-			// Context canceled or deadline exceeded - return error
-			return nil, err
+	rateLimiterStart := time.Now()
+	if endpointType == "stats" {
+		if err := waitStatsLimiters(r.Context(), priority, bulkRl, rl); err != nil {
+			return nil, err // context canceled or deadline exceeded
 		}
-		rateLimiterWait = time.Since(rateLimiterStart)
+	} else if rl != nil {
+		if err := rl.Wait(r.Context()); err != nil {
+			return nil, err // context canceled or deadline exceeded
+		}
 	}
+	rateLimiterWait = time.Since(rateLimiterStart)
 
 	// In dev mode, always use the first transport (no round robin)
 	// In production, round robin through transports
@@ -271,6 +294,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	select {
 	case metricsChan <- metricsEvent{
 		endpointType:    endpointType,
+		priority:        priority,
 		duration:        duration,
 		rateLimiterWait: rateLimiterWait,
 		status:          status,

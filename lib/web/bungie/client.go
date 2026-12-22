@@ -16,6 +16,7 @@ import (
 	"raidhub/lib/utils/logging"
 	"raidhub/lib/utils/network"
 	"raidhub/lib/utils/retry"
+	"raidhub/lib/web/zeus"
 )
 
 var clientLogger = logging.NewLogger("BUNGIE_CLIENT")
@@ -33,6 +34,7 @@ type BungieClient struct {
 	scheme     string
 	host       string
 	apiKey     string
+	priority   string // zeus.PriorityHeader value; empty means bulk
 }
 
 func makeNonStandardHttpResult[T any](statusCode int) BungieHttpResult[T] {
@@ -125,6 +127,9 @@ func getInternal[T any](ctx context.Context, c *BungieClient, url string, operat
 		return makeNonStandardHttpResult[T](0), err
 	}
 	req.Header.Set("X-API-KEY", c.apiKey)
+	if c.priority != "" {
+		req.Header.Set(zeus.PriorityHeader, c.priority)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	duration := time.Since(startTime).Milliseconds()

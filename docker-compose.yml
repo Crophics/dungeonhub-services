@@ -59,6 +59,9 @@ services:
       <<: *app-build
       args:
         APP_NAME: zeus
+    # ZEUS_FLAGS (Services/.env) overrides the flags, e.g. "--bulk-stats-rps 20" to reserve stats.bungie.net
+    # capacity for Atlas (realtime) over backfills. The default keeps a single shared limiter.
+    command: ${ZEUS_FLAGS:---bulk-stats-rps=0}
     ports:
       - "${ZEUS_PORT:-7777}:7777"
 

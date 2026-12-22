@@ -6,6 +6,8 @@ import (
 	"raidhub/lib/monitoring"
 	"raidhub/lib/services/instance"
 	"raidhub/lib/utils/logging"
+	"raidhub/lib/web/bungie"
+	"raidhub/lib/web/zeus"
 )
 
 var AtlasLogger = logging.NewLogger("atlas")
@@ -27,6 +29,9 @@ func main() {
 	})
 	postgres.Wait()
 	publishing.Wait()
+
+	// Live crawling gets Zeus's reserved stats.bungie.net capacity ahead of bulk backfills (zeus --bulk-stats-rps).
+	bungie.SetPriority(zeus.PriorityRealtime)
 
 	var instanceId int64
 	var err error
