@@ -31,7 +31,7 @@ up:
 
 # Production: every service, with the crawler in production mode
 up-prod:
-	$(DOCKER_COMPOSE_PROD) up -d
+	$(DOCKER_COMPOSE_PROD) up -d --build
 
 down:
 	$(DOCKER_COMPOSE) down

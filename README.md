@@ -160,7 +160,8 @@ These applications run on a schedule via system crontab:
 - **`refresh-view`** - Refreshes materialized views (runs daily)
 
 Configure in: `infrastructure/cron/jobs.crontab`. Start every tool there through `/RaidHub/bin/run-job`, which gives it
-the container's environment. Failed runs are reported in `docker compose logs cron` and `volumes/cron/log/raidhub/cron.err`.
+the container's environment. Restart the `cron` container after editing the schedule, and rebuild it (`make cron-dev`) after
+pulling changes to it. Failed runs are reported in `docker compose logs cron` and `volumes/cron/log/raidhub/cron.err`.
 
 ### Manual Tools
 

@@ -73,6 +73,9 @@ RUN echo "[supervisord]" > /etc/supervisord.conf && \
 # Expose port for cron manager
 EXPOSE 8008
 
+COPY --chmod=755 infrastructure/cron/entrypoint.sh /usr/local/bin/cron-entrypoint
+ENTRYPOINT ["cron-entrypoint"]
+
 # Start supervisor to run both services
 CMD ["supervisord", "-c", "/etc/supervisord.conf"]
 

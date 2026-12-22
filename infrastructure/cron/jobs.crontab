@@ -1,6 +1,6 @@
 # DungeonHub Services - Cron Jobs
 #
-# The cron container (docker-compose.yml) mounts this file as root's crontab.
+# The cron container installs this file as root's crontab when it starts. After editing it: docker compose restart cron
 #
 # Every tool must be started through /RaidHub/bin/run-job. It gives the tool the container's environment (database
 # addresses, .env values), which crond does not pass on. Do not add NAME=value lines: dcron rejects them.
