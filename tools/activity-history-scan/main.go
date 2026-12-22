@@ -29,6 +29,10 @@ func main() {
 
 	logger.Info("STARTING_ACTIVITY_HISTORY_SCAN", map[string]any{})
 
+	// Both clients connect asynchronously in init(); using them before then dereferences a nil handle.
+	postgres.Wait()
+	publishing.Wait()
+
 	logger.Debug("QUERYING_PLAYERS_TO_SCAN", map[string]any{})
 
 	query := fmt.Sprintf(`SELECT * FROM (
