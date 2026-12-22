@@ -111,6 +111,9 @@ services:
   # Infrastructure services
   postgres:
     image: postgres:13
+    # Parallel query workers share memory through /dev/shm; Docker's 64 MB default fails large queries
+    # ("could not resize shared memory segment ... No space left on device")
+    shm_size: "1gb"
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     environment:
