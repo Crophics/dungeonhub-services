@@ -53,12 +53,14 @@ func selectHistoryRows(activities []DestinyHistoricalStatsPeriodGroup, keep Hist
 // ReadActivityHistory reads a character's activity history for one activity mode, newest first, and passes the rows
 // accepted by keep to emit after each step. A non-zero since skips rows that started before it and stops paging at
 // the first page that reaches it. pagesAtOnce pages are requested together after the first one. Any page that
-// cannot be read is an error, because a missing page would silently lose up to 250 runs.
-func (c *BungieClient) ReadActivityHistory(ctx context.Context, membershipType int, membershipId int64, characterId int64, pagesAtOnce int, mode int, keep HistoryFilter, since time.Time, emit func([]DestinyHistoricalStatsPeriodGroup) error) error {
+// cannot be read is an error, because a missing page would silently lose up to 250 runs. Reading starts at firstPage.
+// It returns the page that reached the cutoff, or -1 when the history ended before it.
+func (c *BungieClient) ReadActivityHistory(ctx context.Context, membershipType int, membershipId int64, characterId int64, firstPage int, pagesAtOnce int, mode int, keep HistoryFilter, since time.Time, emit func([]DestinyHistoricalStatsPeriodGroup) error) (int, error) {
 	type page struct {
-		rows []DestinyHistoricalStatsPeriodGroup
-		last bool
-		err  error
+		rows          []DestinyHistoricalStatsPeriodGroup
+		reachedCutoff bool
+		ended         bool
+		err           error
 	}
 	read := func(n int) page {
 		result, err := c.GetActivityHistoryPage(ctx, membershipType, membershipId, characterId, historyPageSize, n, mode)
@@ -69,13 +71,13 @@ func (c *BungieClient) ReadActivityHistory(ctx context.Context, membershipType i
 			return page{err: &HistoryPageError{Page: n, Transient: IsTransientError(result.BungieErrorCode, result.HttpStatusCode), Err: err}}
 		}
 		if result.Data == nil || len(result.Data.Activities) == 0 {
-			return page{last: true}
+			return page{ended: true}
 		}
 		rows, reachedCutoff := selectHistoryRows(result.Data.Activities, keep, since)
-		return page{rows: rows, last: reachedCutoff}
+		return page{rows: rows, reachedCutoff: reachedCutoff}
 	}
 
-	for next, count := 0, 1; ; next, count = next+count, pagesAtOnce {
+	for next, count := firstPage, 1; ; next, count = next+count, pagesAtOnce {
 		pages := make([]page, count)
 		var wg sync.WaitGroup
 		for i := range pages {
@@ -86,17 +88,20 @@ func (c *BungieClient) ReadActivityHistory(ctx context.Context, membershipType i
 			}()
 		}
 		wg.Wait()
-		for _, p := range pages {
+		for i, p := range pages {
 			if p.err != nil {
-				return p.err
+				return -1, p.err
 			}
 			if len(p.rows) > 0 {
 				if err := emit(p.rows); err != nil {
-					return err
+					return -1, err
 				}
 			}
-			if p.last {
-				return nil
+			if p.reachedCutoff {
+				return next + i, nil
+			}
+			if p.ended {
+				return -1, nil
 			}
 		}
 	}

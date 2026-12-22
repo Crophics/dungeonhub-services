@@ -52,7 +52,7 @@ func legacyHistoryFilter(rule dungeon_catalog.LegacyRule) bungie.HistoryFilter {
 func UpdateActivityHistory(ctx context.Context, membershipId int64) error {
 	var runs []profile_load.Run
 	var mu sync.Mutex
-	read, err := readHistory(ctx, membershipId, 1, func(rows []profile_load.Run) error {
+	read, _, err := readHistory(ctx, membershipId, 1, func(rows []profile_load.Run) error {
 		mu.Lock()
 		defer mu.Unlock()
 		runs = append(runs, rows...)
@@ -131,7 +131,7 @@ func loadHistory(ctx context.Context, membershipId int64) error {
 		}
 	}
 	// Runs are handed over page by page, so fetching starts while older pages are still being read
-	read, err := readHistory(ctx, membershipId, 3, func(rows []profile_load.Run) error {
+	read, older, err := readHistory(ctx, membershipId, 3, func(rows []profile_load.Run) error {
 		return profile_load.AddRuns(membershipId, mergeRuns(rows))
 	})
 	if err != nil {
@@ -140,10 +140,49 @@ func loadHistory(ctx context.Context, membershipId int64) error {
 	if err := profile_load.FinishRead(membershipId); err != nil {
 		return err
 	}
-	if read {
-		return UpdateHistoryLastCrawled(membershipId)
+	if !read {
+		return nil
+	}
+	if err := UpdateHistoryLastCrawled(membershipId); err != nil {
+		return err
+	}
+	if err := countOlderClears(ctx, membershipId, older); err != nil {
+		// The profile itself is loaded; the next read tries this again
+		logger.Warn("OLDER_CLEARS_NOT_COUNTED", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
 	}
 	return nil
+}
+
+// countOlderClears counts, once per player, the runs finished before BackfillHistorySince. older is where the
+// history read stopped.
+func countOlderClears(ctx context.Context, membershipId int64, older []historyPart) error {
+	known, err := profile_load.OlderClearsKnown(membershipId)
+	if err != nil || known {
+		return err
+	}
+	for i := range older {
+		older[i].pass.keep = olderThan(BackfillHistorySince, older[i].pass.keep)
+	}
+	var runs []profile_load.Run
+	var mu sync.Mutex
+	_, private, err := readParts(ctx, membershipId, older, 2, time.Time{}, func(rows []profile_load.Run) error {
+		mu.Lock()
+		defer mu.Unlock()
+		runs = append(runs, rows...)
+		return nil
+	})
+	if err != nil || private {
+		return err
+	}
+	return profile_load.SaveOlderClears(membershipId, mergeRuns(runs))
+}
+
+// olderThan narrows keep to rows that started before cutoff.
+func olderThan(cutoff time.Time, keep bungie.HistoryFilter) bungie.HistoryFilter {
+	return func(row bungie.DestinyHistoricalStatsPeriodGroup) bool {
+		started, err := time.Parse(time.RFC3339, row.Period)
+		return err == nil && started.Before(cutoff) && (keep == nil || keep(row))
+	}
 }
 
 // runPriority maps a run's age to a message priority on pgcr_crawl_ranked, so newer runs are fetched first.
@@ -194,22 +233,23 @@ func historyRun(row bungie.DestinyHistoricalStatsPeriodGroup) (profile_load.Run,
 
 // readHistory reads a player's whole dungeon history since BackfillHistorySince and passes it to emit in pieces,
 // from several goroutines. It returns false without an error when there is nothing to read (unknown or private
-// player), and an error worth retrying when any part could not be read.
-func readHistory(ctx context.Context, membershipId int64, pagesAtOnce int, emit func([]profile_load.Run) error) (bool, error) {
+// player), and an error worth retrying when any part could not be read. The parts it returns are where the history
+// before the cutoff starts.
+func readHistory(ctx context.Context, membershipId int64, pagesAtOnce int, emit func([]profile_load.Run) error) (bool, []historyPart, error) {
 	p, err := GetPlayer(membershipId)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if p == nil || p.MembershipType == nil {
 		logger.Warn("PLAYER_NOT_READY_FOR_HISTORY", nil, map[string]any{logging.MEMBERSHIP_ID: membershipId})
-		return false, nil
+		return false, nil, nil
 	}
 	membershipType := *p.MembershipType
 
 	characters, err := GetPlayerCharacters(ctx, membershipId)
 	if err != nil {
 		logger.Warn("CHARACTERS_GET_ERROR", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
-		return false, err
+		return false, nil, err
 	}
 
 	// One pass over Dungeon (mode 82) history, plus one filtered pass per legacy-mode rule
@@ -217,55 +257,83 @@ func readHistory(ctx context.Context, membershipId int64, pagesAtOnce int, emit 
 	catalog, err := dungeon_catalog.Get(ctx)
 	if err != nil {
 		logger.Warn("DUNGEON_CATALOG_UNAVAILABLE", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
-		return false, err
+		return false, nil, err
 	}
 
-	var wg sync.WaitGroup
-	var count atomic.Int64
-	passes := historyPasses(catalog.LegacyRules())
-	errs := make(chan error, len(characters)*len(passes))
+	var parts []historyPart
 	for _, char := range characters {
-		for _, pass := range passes {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				errs <- bungie.Client.ReadActivityHistory(ctx, membershipType, membershipId, char.CharacterID, pagesAtOnce, pass.mode, pass.keep, BackfillHistorySince,
-					func(rows []bungie.DestinyHistoricalStatsPeriodGroup) error {
-						runs := make([]profile_load.Run, 0, len(rows))
-						for _, row := range rows {
-							run, err := historyRun(row)
-							if err != nil {
-								return err
-							}
-							runs = append(runs, run)
-						}
-						count.Add(int64(len(runs)))
-						return emit(runs)
-					})
-			}()
+		for _, pass := range historyPasses(catalog.LegacyRules()) {
+			parts = append(parts, historyPart{membershipType: membershipType, characterId: char.CharacterID, pass: pass})
 		}
 	}
-	wg.Wait()
-	close(errs)
-
-	private := false
-	for err := range errs {
-		var pageErr *bungie.HistoryPageError
-		switch {
-		case err == nil:
-		case errors.Is(err, bungie.ErrHistoryPrivate):
-			private = true
-		case errors.As(err, &pageErr) && !pageErr.Transient:
-			// Trying again gives the same answer (e.g. a deleted character), so keep what the others returned
-			logger.Warn("ACTIVITY_HISTORY_FETCH_ERROR", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
-		default:
-			return false, err
-		}
+	var count atomic.Int64
+	older, private, err := readParts(ctx, membershipId, parts, pagesAtOnce, BackfillHistorySince, func(runs []profile_load.Run) error {
+		count.Add(int64(len(runs)))
+		return emit(runs)
+	})
+	if err != nil {
+		return false, nil, err
 	}
 	checkAndUpdatePrivacy(membershipId, private)
 	logger.Info("ACTIVITIES_FETCHED", map[string]any{
 		logging.MEMBERSHIP_ID: membershipId,
 		logging.COUNT:         count.Load(),
 	})
-	return true, nil
+	return true, older, nil
+}
+
+// historyPart is one pass over one character's history, starting at firstPage.
+type historyPart struct {
+	membershipType int
+	characterId    int64
+	pass           historyPass
+	firstPage      int
+}
+
+// readParts reads the parts at the same time, back to since (zero: to the beginning). It returns the parts that
+// continue before since, and whether the player hides their history.
+func readParts(ctx context.Context, membershipId int64, parts []historyPart, pagesAtOnce int, since time.Time, emit func([]profile_load.Run) error) ([]historyPart, bool, error) {
+	var wg sync.WaitGroup
+	cutoffPages, errs := make([]int, len(parts)), make([]error, len(parts))
+	for i, part := range parts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			cutoffPages[i], errs[i] = bungie.Client.ReadActivityHistory(ctx, part.membershipType, membershipId, part.characterId, part.firstPage, pagesAtOnce, part.pass.mode, part.pass.keep, since,
+				func(rows []bungie.DestinyHistoricalStatsPeriodGroup) error {
+					runs := make([]profile_load.Run, 0, len(rows))
+					for _, row := range rows {
+						run, err := historyRun(row)
+						if err != nil {
+							return err
+						}
+						runs = append(runs, run)
+					}
+					return emit(runs)
+				})
+		}()
+	}
+	wg.Wait()
+
+	var older []historyPart
+	private := false
+	for i, err := range errs {
+		var pageErr *bungie.HistoryPageError
+		switch {
+		case err == nil:
+			if cutoffPages[i] >= 0 {
+				next := parts[i]
+				next.firstPage = cutoffPages[i]
+				older = append(older, next)
+			}
+		case errors.Is(err, bungie.ErrHistoryPrivate):
+			private = true
+		case errors.As(err, &pageErr) && !pageErr.Transient:
+			// Trying again gives the same answer (e.g. a deleted character), so keep what the others returned
+			logger.Warn("ACTIVITY_HISTORY_FETCH_ERROR", err, map[string]any{logging.MEMBERSHIP_ID: membershipId})
+		default:
+			return nil, false, err
+		}
+	}
+	return older, private, nil
 }
