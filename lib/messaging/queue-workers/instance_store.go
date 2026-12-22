@@ -15,10 +15,12 @@ import (
 // InstanceStoreTopic creates a new instance store topic
 func InstanceStoreTopic() processing.Topic {
 	return processing.NewTopic(processing.TopicConfig{
-		QueueName:          routing.InstanceStore,
-		MinWorkers:         1,
-		MaxWorkers:         16,
-		DesiredWorkers:     4,
+		QueueName:  routing.InstanceStore,
+		MinWorkers: 1,
+		// One worker: first clears, sherpas and fastest clears are read and then updated, so two runs of the same
+		// player stored at once can both count as the first. One worker stores 50+ runs a second.
+		MaxWorkers:         1,
+		DesiredWorkers:     1,
 		KeepInReady:        false,
 		PrefetchCount:      1,
 		ScaleUpThreshold:   1000,

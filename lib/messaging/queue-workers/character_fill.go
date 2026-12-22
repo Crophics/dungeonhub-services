@@ -16,7 +16,7 @@ func CharacterFillTopic() processing.Topic {
 	return processing.NewTopic(processing.TopicConfig{
 		QueueName:          routing.CharacterFill,
 		MinWorkers:         2,
-		MaxWorkers:         15,
+		MaxWorkers:         6, // see player_crawl: bulk www workers share one capped lane
 		DesiredWorkers:     3,
 		KeepInReady:        true,
 		PrefetchCount:      1,

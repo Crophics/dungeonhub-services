@@ -6,6 +6,7 @@ import (
 	"raidhub/lib/env"
 	"raidhub/lib/utils/logging"
 	"raidhub/lib/utils/singleton"
+	"time"
 
 	_ "github.com/lib/pq"
 )
@@ -30,6 +31,10 @@ func init() {
 		if err != nil {
 			return err
 		}
+		// The default keeps 2 idle connections, so dozens of workers reconnected for nearly every query and could use
+		// up the container's local ports ("cannot assign requested address").
+		db.SetMaxIdleConns(25)
+		db.SetConnMaxIdleTime(5 * time.Minute)
 		// Validate the connection with a ping
 		if err := db.Ping(); err != nil {
 			db.Close()
