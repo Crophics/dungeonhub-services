@@ -48,6 +48,7 @@ const DUNGEONS = [
 const HASHES = {
   2032534090: [1, STANDARD, true],
   1375089621: [2, STANDARD, true], 2582501063: [2, STANDARD, false],
+  785700673: [2, MASTER, false],
   4148187374: [3, STANDARD, true], 1077850348: [3, STANDARD, false],
   3637651331: [3, EXPLORER, false], 1788465402: [3, EXPLORER, false], 715153594: [3, ETERNITY, false], 3193125350: [3, ULTIMATUM, false],
   4078656646: [4, STANDARD, true], 3774021532: [4, MASTER, false], 1112917203: [4, MASTER, false],
@@ -60,6 +61,11 @@ const HASHES = {
   300092127: [9, STANDARD, false], 4293676253: [9, MASTER, false], 1915770060: [9, CONTEST, true],
   3834447244: [10, STANDARD, false], 3521648250: [10, MASTER, false], 247869137: [10, CONTEST, true],
   2727361621: [11, STANDARD, false], 1754635208: [11, CONTEST, true],
+};
+// Real dungeon hashes with runs that are deliberately not ingested yet: hash -> why.
+const PENDING = {
+  785700678: "Expert difficulty (Expert Modifiers, Match Game, Champion Foes). There is no Expert version, and it is neither Standard nor Master.",
+  3492566689: "Has the Contest Mode modifier but is played after contest_end. As Contest, late runs would show a Contest badge on their PGCR page and join the team first-clear board.",
 };
 // Manifest display-name suffix each tier hash must carry ("Prophecy: Explorer (Matchmade)" -> Explorer).
 const TIER_SUFFIX = { [EXPLORER]: /: Explorer( \(Matchmade\))?$/, [ETERNITY]: /: Eternity$/, [ULTIMATUM]: /: Ultimatum$/ };
@@ -104,12 +110,14 @@ for (const rule of verifiedLegacy) {
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
 
 const unverified = [];
+const pending = [];
 const notDungeon = [];
 for (const d of Object.values(defs)) {
   const candidate = d.directActivityModeType === DUNGEON_MODE || (d.activityModeTypes || []).includes(DUNGEON_MODE) || d.activityTypeHash === DUNGEON_ACTIVITY_TYPE_HASH;
   if (!candidate || HASHES[d.hash]) continue;
   const row = { hash: d.hash, name: d.displayProperties?.name || "(unnamed)", maxParty: d.matchmaking?.maxParty };
   if (d.activityTypeHash !== DUNGEON_ACTIVITY_TYPE_HASH) notDungeon.push({ ...row, reason: "manifest marks directActivityModeType 82 but activityTypeHash is Raid (2043403989) and maxParty 6; this is the Crota's End raid" });
+  else if (PENDING[d.hash]) pending.push({ ...row, reason: PENDING[d.hash] });
   else unverified.push(row);
 }
 
@@ -149,6 +157,7 @@ const seed = {
       "splash_path reuses path for a splash CDN (CDN_SPLASH_BASE_URL). pgcr_image is the manifest pgcrImage of the launch hash, used as the splash art when no CDN is configured.",
     ],
     excludedNotDungeons: notDungeon,
+    excludedPendingDecision: pending,
     excludedManifestOnlyNoPgcr: unverified,
   },
   steps: [
@@ -169,4 +178,4 @@ writeJson(outFile, seed);
 const count = (v) => Object.values(HASHES).filter((x) => x[1] === v).length;
 console.log("wrote", outFile, "| dungeons", DUNGEONS.length, "| hashes", Object.keys(HASHES).length,
   VERSIONS.map((v) => `${v.name} ${count(v.id)}`).join(", "), "| legacy rules", verifiedLegacy.length,
-  "| excluded: manifest-only", unverified.length, "not-dungeon", notDungeon.length);
+  "| excluded: manifest-only", unverified.length, "pending", pending.length, "not-dungeon", notDungeon.length);

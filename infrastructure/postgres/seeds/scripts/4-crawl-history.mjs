@@ -2,12 +2,15 @@
 //   Round 1: every player in the PGCRs found by step 3.
 //   Round 2: up to --new-players fireteam-mates from the oldest / rarest runs seen in round 1, to reach older eras
 //            and rarely played versions.
-// usage: node 4-crawl-history.mjs [--env <.env>] [--data <dir>] [--new-players 15]
+//   Round 3: every player in the PGCRs given with --pgcrs, for hashes too rare for rounds 1 and 2 (the crawler logs
+//            them as UNLISTED_DUNGEON_HASH).
+// usage: node 4-crawl-history.mjs [--env <.env>] [--data <dir>] [--new-players 15] [--pgcrs <id,id,...>]
 import { args, makeClient, readJson, writeJson, addHistoryRow, crawlCharacter, DUNGEON_MODE } from "./lib.mjs";
 
 const { env, data } = args();
 const argv = process.argv.slice(2);
 const maxNew = Number(argv[argv.indexOf("--new-players") + 1] || 15) || 15;
+const extraPgcrs = argv.includes("--pgcrs") ? argv[argv.indexOf("--pgcrs") + 1].split(",") : [];
 const b = makeClient(env, data);
 const latest = readJson(`${data}/latest.json`);
 const byHash = {};
@@ -50,4 +53,10 @@ for (const s of Object.values(byHash)) {
 const round2 = await playersOf(seedIds, known, maxNew);
 await crawlPlayers(round2.values());
 console.log("round 2: new players", round2.size, "| total rows", rows, "| distinct referenceIds", Object.keys(byHash).length, "| new requests", b.calls());
+
+// Round 3
+const crawled = new Set([...round1.keys(), ...round2.keys()]);
+const round3 = await playersOf(extraPgcrs, crawled, Infinity);
+await crawlPlayers(round3.values());
+if (extraPgcrs.length) console.log("round 3: new players", round3.size, "| total rows", rows, "| distinct referenceIds", Object.keys(byHash).length, "| new requests", b.calls());
 writeJson(`${data}/history-by-hash.json`, byHash);

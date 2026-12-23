@@ -3,11 +3,11 @@
     "description": "DungeonHub dungeon definitions. Every activity_version hash below was taken from the Bungie manifest and confirmed against real PGCRs. Regenerate with seeds/scripts (see README.md) rather than hand-editing hashes (CLAUDE.md).",
     "manifestVersion": "245114.26.10.13.2000-1-bnet.66137",
     "manifestActivityDefinitionPath": "/common/destiny2_content/json/en/DestinyActivityDefinition-e677f6ea-2a1e-48d4-a8c8-700a39a62585.json",
-    "generatedAt": "2026-12-21T23:16:16.363Z",
+    "generatedAt": "2026-12-23T00:41:46.717Z",
     "method": [
       "Candidates: DestinyActivityDefinition where directActivityModeType == 82, activityModeTypes contains 82, or activityTypeHash == 608898761 (Dungeon). Mode-only filtering misses Vesper's Host, Sundered Doctrine and the Explorer/Eternity/Ultimatum variants, whose manifest entries carry no mode fields.",
-      "Real usage: GetActivityHistory(mode=82) for the crawled players; 32206 history rows over 38 distinct referenceIds.",
-      "Verification: 74 GetPostGameCarnageReport responses. Every mapped hash has PGCRs with mode == 82, modes containing 82, and referenceId == hash; directorActivityHash == referenceId in every PGCR and history row.",
+      "Real usage: GetActivityHistory(mode=82) for the crawled players; 46570 history rows over 41 distinct referenceIds.",
+      "Verification: 78 GetPostGameCarnageReport responses. Every mapped hash has PGCRs with mode == 82, modes containing 82, and referenceId == hash; directorActivityHash == referenceId in every PGCR and history row.",
       "Version: Contest = manifest 'Contest Mode' modifier. Master = 'Master Modifiers' (or 'Match Game' + 'Champion Foes' pre-2023). Standard = no difficulty modifiers. Explorer / Eternity / Ultimatum = the Rite of the Nine tier named in the manifest (Explorer includes the matchmade variant).",
       "release_date: launch reset (17:00 UTC) on the day of the earliest observed run. contest_end: release_date + 48h, only for dungeons with a Contest Mode hash."
     ],
@@ -35,17 +35,21 @@
         "reason": "manifest marks directActivityModeType 82 but activityTypeHash is Raid (2043403989) and maxParty 6; this is the Crota's End raid"
       }
     ],
-    "excludedManifestOnlyNoPgcr": [
-      {
-        "hash": 785700673,
-        "name": "Pit of Heresy: Master",
-        "maxParty": 3
-      },
+    "excludedPendingDecision": [
       {
         "hash": 785700678,
         "name": "Pit of Heresy: Expert",
-        "maxParty": 3
+        "maxParty": 3,
+        "reason": "Expert difficulty (Expert Modifiers, Match Game, Champion Foes). There is no Expert version, and it is neither Standard nor Master."
       },
+      {
+        "hash": 3492566689,
+        "name": "Vesper's Host",
+        "maxParty": 3,
+        "reason": "Has the Contest Mode modifier but is played after contest_end. As Contest, late runs would show a Contest badge on their PGCR page and join the team first-clear board."
+      }
+    ],
+    "excludedManifestOnlyNoPgcr": [
       {
         "hash": 2456831967,
         "name": "(unnamed)",
@@ -70,11 +74,6 @@
         "hash": 3300456977,
         "name": "(unnamed)",
         "maxParty": 6
-      },
-      {
-        "hash": 3492566689,
-        "name": "Vesper's Host",
-        "maxParty": 3
       },
       {
         "hash": 3754684147,
@@ -313,6 +312,14 @@
             "hash": 2582501063,
             "activity_id": 2,
             "version_id": 1,
+            "is_world_first": false,
+            "legacy_mode": null,
+            "legacy_mode_before": null
+          },
+          {
+            "hash": 785700673,
+            "activity_id": 2,
+            "version_id": 4,
             "is_world_first": false,
             "legacy_mode": null,
             "legacy_mode_before": null
@@ -614,9 +621,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 107,
+        "runs": 245,
         "firstSeen": "2025-03-11T19:40:26Z",
-        "lastSeen": "2025-07-12T22:30:28Z",
+        "lastSeen": "2025-07-15T12:01:37Z",
         "modes": [
           82
         ],
@@ -665,7 +672,7 @@
         ]
       },
       "history": {
-        "runs": 102,
+        "runs": 121,
         "firstSeen": "2025-02-07T17:00:47Z",
         "lastSeen": "2025-02-23T16:54:35Z",
         "modes": [
@@ -714,7 +721,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 3524,
+        "runs": 4344,
         "firstSeen": "2024-10-11T23:20:16Z",
         "lastSeen": "2026-12-18T17:52:51Z",
         "modes": [
@@ -766,9 +773,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 1644,
+        "runs": 2658,
         "firstSeen": "2023-05-26T17:00:35Z",
-        "lastSeen": "2026-12-11T18:35:09Z",
+        "lastSeen": "2026-12-22T16:54:00Z",
         "modes": [
           82
         ],
@@ -815,7 +822,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 58,
+        "runs": 113,
         "firstSeen": "2025-03-11T19:58:45Z",
         "lastSeen": "2025-07-15T11:27:14Z",
         "modes": [
@@ -852,6 +859,49 @@
         }
       ]
     },
+    "785700673": {
+      "manifestName": "Pit of Heresy: Master",
+      "dungeon": "Pit of Heresy",
+      "version": "Master",
+      "manifest": {
+        "directActivityModeType": 82,
+        "activityModeTypes": [
+          82,
+          7
+        ],
+        "activityTypeHash": 608898761,
+        "maxParty": 3,
+        "difficultyModifiers": [
+          "Champion Foes",
+          "Master Modifiers",
+          "Match Game"
+        ]
+      },
+      "history": {
+        "runs": 2,
+        "firstSeen": "2025-01-14T12:17:03Z",
+        "lastSeen": "2025-01-14T12:17:03Z",
+        "modes": [
+          82
+        ],
+        "directorActivityHashEqualsReferenceId": true
+      },
+      "pgcrs": [
+        {
+          "instanceId": "15820871337",
+          "period": "2025-01-14T12:17:03Z",
+          "mode": 82,
+          "modes": [
+            7,
+            82
+          ],
+          "referenceId": 785700673,
+          "directorActivityHash": 785700673,
+          "distinctPlayers": 3,
+          "activityWasStartedFromBeginning": true
+        }
+      ]
+    },
     "943878085": {
       "manifestName": "Spire of the Watcher: Explorer (Matchmade)",
       "dungeon": "Spire of the Watcher",
@@ -864,7 +914,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 19,
+        "runs": 23,
         "firstSeen": "2025-05-06T17:12:31Z",
         "lastSeen": "2025-06-29T06:07:26Z",
         "modes": [
@@ -916,9 +966,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 4243,
-        "firstSeen": "2020-12-09T00:38:45Z",
-        "lastSeen": "2026-12-18T18:06:40Z",
+        "runs": 5742,
+        "firstSeen": "2020-12-08T18:17:57Z",
+        "lastSeen": "2026-12-21T01:08:47Z",
         "modes": [
           82
         ],
@@ -965,7 +1015,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 71,
+        "runs": 74,
         "firstSeen": "2025-05-20T20:19:03Z",
         "lastSeen": "2025-07-13T16:00:25Z",
         "modes": [
@@ -1020,8 +1070,8 @@
         ]
       },
       "history": {
-        "runs": 194,
-        "firstSeen": "2023-04-12T22:06:26Z",
+        "runs": 847,
+        "firstSeen": "2023-04-12T04:20:37Z",
         "lastSeen": "2026-12-21T20:53:26Z",
         "modes": [
           82
@@ -1121,9 +1171,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 2034,
+        "runs": 3193,
         "firstSeen": "2022-12-09T17:03:18Z",
-        "lastSeen": "2026-12-08T00:24:20Z",
+        "lastSeen": "2026-12-20T16:08:03Z",
         "modes": [
           82
         ],
@@ -1173,9 +1223,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 525,
-        "firstSeen": "2019-10-30T00:28:45Z",
-        "lastSeen": "2020-10-27T21:13:06Z",
+        "runs": 675,
+        "firstSeen": "2019-10-29T23:38:32Z",
+        "lastSeen": "2020-11-04T03:39:31Z",
         "modes": [
           82
         ],
@@ -1225,7 +1275,7 @@
         ]
       },
       "history": {
-        "runs": 242,
+        "runs": 261,
         "firstSeen": "2022-05-29T20:40:18Z",
         "lastSeen": "2023-02-14T16:44:11Z",
         "modes": [
@@ -1279,7 +1329,7 @@
         ]
       },
       "history": {
-        "runs": 18,
+        "runs": 24,
         "firstSeen": "2025-12-13T17:01:26Z",
         "lastSeen": "2025-12-15T10:57:20Z",
         "modes": [
@@ -1328,7 +1378,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 8,
+        "runs": 16,
         "firstSeen": "2025-06-12T02:48:24Z",
         "lastSeen": "2025-07-14T22:24:37Z",
         "modes": [
@@ -1367,8 +1417,8 @@
         ]
       },
       "history": {
-        "runs": 40,
-        "firstSeen": "2022-12-16T21:59:53Z",
+        "runs": 41,
+        "firstSeen": "2022-12-11T13:50:50Z",
         "lastSeen": "2023-02-10T18:26:49Z",
         "modes": [
           82
@@ -1418,7 +1468,7 @@
         ]
       },
       "history": {
-        "runs": 75,
+        "runs": 79,
         "firstSeen": "2024-10-11T17:00:50Z",
         "lastSeen": "2024-10-13T16:44:24Z",
         "modes": [
@@ -1470,7 +1520,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 2616,
+        "runs": 3928,
         "firstSeen": "2023-12-01T17:00:32Z",
         "lastSeen": "2026-12-21T21:34:03Z",
         "modes": [
@@ -1522,7 +1572,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 5767,
+        "runs": 8255,
         "firstSeen": "2023-03-06T14:16:47Z",
         "lastSeen": "2026-12-21T17:01:36Z",
         "modes": [
@@ -1608,7 +1658,7 @@
         ]
       },
       "history": {
-        "runs": 141,
+        "runs": 243,
         "firstSeen": "2023-03-31T15:56:25Z",
         "lastSeen": "2026-09-12T15:51:39Z",
         "modes": [
@@ -1663,9 +1713,9 @@
         ]
       },
       "history": {
-        "runs": 103,
+        "runs": 173,
         "firstSeen": "2023-12-01T19:57:56Z",
-        "lastSeen": "2026-08-09T23:34:41Z",
+        "lastSeen": "2026-12-16T18:14:01Z",
         "modes": [
           82
         ],
@@ -1702,7 +1752,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 1498,
+        "runs": 2193,
         "firstSeen": "2020-11-15T20:07:57Z",
         "lastSeen": "2026-12-21T17:41:15Z",
         "modes": [
@@ -1757,9 +1807,9 @@
         ]
       },
       "history": {
-        "runs": 85,
+        "runs": 112,
         "firstSeen": "2023-05-28T16:35:34Z",
-        "lastSeen": "2026-10-31T20:32:30Z",
+        "lastSeen": "2026-11-29T05:48:44Z",
         "modes": [
           82
         ],
@@ -1809,9 +1859,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 971,
+        "runs": 1555,
         "firstSeen": "2025-12-13T19:46:53Z",
-        "lastSeen": "2026-11-23T02:19:19Z",
+        "lastSeen": "2026-12-12T06:34:22Z",
         "modes": [
           82
         ],
@@ -1861,7 +1911,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 2400,
+        "runs": 2971,
         "firstSeen": "2022-05-27T17:04:39Z",
         "lastSeen": "2026-12-01T19:38:16Z",
         "modes": [
@@ -1910,7 +1960,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 46,
+        "runs": 66,
         "firstSeen": "2025-05-20T18:13:30Z",
         "lastSeen": "2025-07-15T11:40:13Z",
         "modes": [
@@ -1952,9 +2002,9 @@
         ]
       },
       "history": {
-        "runs": 215,
+        "runs": 295,
         "firstSeen": "2023-03-14T20:59:08Z",
-        "lastSeen": "2026-08-15T23:09:09Z",
+        "lastSeen": "2026-10-17T01:09:19Z",
         "modes": [
           82
         ],
@@ -2001,7 +2051,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 148,
+        "runs": 346,
         "firstSeen": "2025-03-11T19:28:26Z",
         "lastSeen": "2025-07-14T22:47:19Z",
         "modes": [
@@ -2050,9 +2100,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 94,
+        "runs": 108,
         "firstSeen": "2025-03-11T20:04:26Z",
-        "lastSeen": "2025-07-12T21:55:24Z",
+        "lastSeen": "2025-07-14T01:23:16Z",
         "modes": [
           82
         ],
@@ -2102,8 +2152,8 @@
         ]
       },
       "history": {
-        "runs": 36,
-        "firstSeen": "2025-02-12T19:22:08Z",
+        "runs": 51,
+        "firstSeen": "2025-02-11T18:19:56Z",
         "lastSeen": "2026-08-16T00:17:13Z",
         "modes": [
           82
@@ -2151,7 +2201,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 59,
+        "runs": 65,
         "firstSeen": "2025-03-11T19:31:37Z",
         "lastSeen": "2025-07-15T11:25:32Z",
         "modes": [
@@ -2203,7 +2253,7 @@
         ]
       },
       "history": {
-        "runs": 75,
+        "runs": 79,
         "firstSeen": "2021-12-08T18:38:53Z",
         "lastSeen": "2023-01-01T11:19:46Z",
         "modes": [
@@ -2252,7 +2302,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 1308,
+        "runs": 1732,
         "firstSeen": "2025-02-07T23:03:33Z",
         "lastSeen": "2026-12-06T16:55:53Z",
         "modes": [
@@ -2301,7 +2351,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 82,
+        "runs": 92,
         "firstSeen": "2025-03-11T19:48:05Z",
         "lastSeen": "2025-07-15T12:00:51Z",
         "modes": [
@@ -2353,9 +2403,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 3231,
+        "runs": 5092,
         "firstSeen": "2021-12-07T18:29:18Z",
-        "lastSeen": "2026-12-20T23:08:11Z",
+        "lastSeen": "2026-12-21T02:12:06Z",
         "modes": [
           82
         ],
@@ -2392,9 +2442,9 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 190,
+        "runs": 386,
         "firstSeen": "2020-06-10T00:17:39Z",
-        "lastSeen": "2020-11-09T01:44:23Z",
+        "lastSeen": "2020-11-09T19:16:59Z",
         "modes": [
           82
         ],
@@ -2441,7 +2491,7 @@
         "difficultyModifiers": []
       },
       "history": {
-        "runs": 14,
+        "runs": 16,
         "firstSeen": "2025-05-21T10:27:11Z",
         "lastSeen": "2025-07-14T21:55:01Z",
         "modes": [
@@ -2493,9 +2543,9 @@
         ]
       },
       "history": {
-        "runs": 145,
+        "runs": 244,
         "firstSeen": "2024-10-24T17:35:17Z",
-        "lastSeen": "2026-09-28T08:52:52Z",
+        "lastSeen": "2026-11-24T22:36:44Z",
         "modes": [
           82
         ],
